@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>히든 워드 — 유사도 추리 게임</title>
+<meta name="description" content="AI 유사도로 상대의 히든 워드를 맞히는 두뇌 게임. AI 대전과 방 코드 온라인 대전.">
+<meta name="theme-color" content="#0b0b10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#0b0b10;--bg2:#121219;--panel:#17171f;--line:#2a2a35;--text:#efece6;--muted:#8d8a97;--red:#e5223c;--red2:#ff4d5e;--gold:#e9b44c;--green:#3ccf8e;--blue:#4f8cff;
+--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px;overscroll-behavior:none}
+body{background:radial-gradient(120% 60% at 50% -10%,#2a0c13 0%,var(--bg) 55%) fixed}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select{font:inherit;color:var(--text)}
+#root{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+.scr{flex:1;display:flex;flex-direction:column;padding:calc(14px + var(--safe-t)) 16px calc(16px + var(--safe-b))}
+.logo{text-align:center;margin:28px 0 8px}
+.logo .en{font-size:13px;letter-spacing:.55em;color:var(--red2);font-weight:700;padding-left:.55em}
+.logo h1{margin:6px 0 0;font-size:44px;letter-spacing:-.02em;font-weight:900;text-shadow:0 0 24px rgba(229,34,60,.45)}
+.logo h1 span{color:var(--red2)}
+.logo p{margin:8px 0 0;color:var(--muted);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:8px;align-items:center}
+.grow{flex:1}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 16px;border-radius:14px;background:#24242e;border:1px solid var(--line);font-weight:700}
+.btn:active{transform:scale(.98)}
+.btn.pri{background:linear-gradient(180deg,#f0344b,#b8122a);border-color:#ff5a6b44;box-shadow:0 6px 18px rgba(229,34,60,.25)}
+.btn.gold{background:linear-gradient(180deg,#f3c35e,#c48a1f);color:#1b1306;border-color:#ffd88a55}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:38px;font-size:14px;padding:0 12px;border-radius:11px}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.lbl{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.inp{width:100%;height:50px;border-radius:13px;border:1px solid var(--line);background:#0f0f15;padding:0 14px;outline:none}
+.inp:focus{border-color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#1d1d26;font-size:14px}
+.chip.on{background:var(--red);border-color:var(--red);font-weight:700}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.center{text-align:center}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.top h2{margin:0;font-size:20px;flex:1}
+.ibtn{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#1d1d26;border:1px solid var(--line);font-size:18px}
+.foot{margin-top:auto;padding-top:18px;text-align:center;font-size:12px;color:#5f5c68}
+/* game */
+.g{flex:1;display:flex;flex-direction:column;height:100dvh;max-height:100dvh}
+.gh{display:flex;align-items:center;gap:8px;padding:calc(10px + var(--safe-t)) 12px 8px}
+.rb{font-weight:900;font-size:13px;padding:5px 9px;border-radius:9px;background:#26262f;border:1px solid var(--line);white-space:nowrap}
+.rb.x2{background:var(--gold);color:#1b1306;border-color:var(--gold)}
+.gt{flex:1;min-width:0}
+.gt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gt span{font-size:12px;color:var(--muted)}
+.timer{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px;min-width:58px;text-align:right}
+.timer.warn{color:var(--red2);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.45}}
+.board{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 8px;scrollbar-width:none}
+.board::-webkit-scrollbar{display:none}
+.pc{flex:0 0 auto;min-width:84px;padding:7px 9px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:12px;position:relative}
+.pc.me{border-color:#ffffff55}
+.pc.set{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
+.pc .nm{font-weight:700;font-size:13px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
+.pc .sc{font-size:18px;font-weight:900}
+.pc .pz{color:var(--gold);letter-spacing:1px}
+.pc .bd{position:absolute;top:-6px;right:-4px;font-size:10px;padding:2px 5px;border-radius:6px;background:var(--red);font-weight:800}
+.pc .bd.ok{background:var(--green);color:#062}
+.pc.off{opacity:.45}
+.feed{flex:1;overflow-y:auto;padding:4px 12px 12px;-webkit-overflow-scrolling:touch}
+.sep{margin:12px 2px 6px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.sep:after{content:"";flex:1;height:1px;background:var(--line)}
+.hint{display:grid;grid-template-columns:22px auto 1fr 76px;align-items:center;gap:8px;padding:9px 10px;margin:5px 0;border-radius:12px;background:var(--panel);border:1px solid var(--line);animation:pop .35s ease}
+@keyframes pop{from{transform:translateY(6px);opacity:0}}
+.hint .n{font-size:11px;color:var(--muted);text-align:center}
+.hint .w{font-weight:800;font-size:17px;white-space:nowrap}
+.hint .bar{height:8px;border-radius:9px;background:#24242d;overflow:hidden}
+.hint .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#3b5bdb,#9c36b5 60%,#e5223c)}
+.hint .p{font-weight:900;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.hint.hit{border-color:var(--red);background:linear-gradient(90deg,#3a0d16,var(--panel));box-shadow:0 0 18px rgba(229,34,60,.25)}
+.hint.hit .p{color:var(--red2)}
+.hint.near{border-style:dashed;border-color:var(--gold)}
+.hint.near .n{color:var(--gold);font-size:9px;font-weight:800}
+.res{margin:8px 0;padding:10px 12px;border-radius:12px;background:#14141b;border:1px solid var(--line);font-size:14px}
+.res .gl{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.res .gw{padding:4px 9px;border-radius:9px;background:#22222b;font-size:13px}
+.res .gw.ok{background:var(--green);color:#042;font-weight:800}
+.res .gw.no{text-decoration:line-through;color:#a7a4b0}
+.answer{margin:10px 0 4px;text-align:center;padding:16px;border-radius:16px;background:linear-gradient(180deg,#2a0b12,#15151c);border:1px solid #e5223c66}
+.answer small{display:block;color:var(--muted);font-size:12px;letter-spacing:.2em}
+.answer b{font-size:34px;font-weight:900;color:#fff;text-shadow:0 0 18px rgba(229,34,60,.6)}
+.panel{border-top:1px solid var(--line);background:rgba(14,14,20,.96);backdrop-filter:blur(8px);padding:10px 12px calc(10px + var(--safe-b))}
+.live{font-size:13px;color:var(--muted);min-height:18px}
+.secret{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.secret b{color:#fff;font-size:15px;background:#2a0f16;border:1px solid #e5223c55;border-radius:9px;padding:3px 10px;letter-spacing:.05em}
+.envs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+.env{aspect-ratio:4/3;border-radius:14px;background:linear-gradient(160deg,#3b2a12,#1b140a);border:1px solid #e9b44c55;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:900;font-size:22px;color:var(--gold)}
+.env small{font-size:11px;color:var(--muted);font-weight:500}
+.env.taken{opacity:.35;filter:grayscale(1)}
+.env.mine{outline:2px solid var(--gold)}
+.words{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.wbtn{min-height:56px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font-size:19px;font-weight:800}
+.wbtn.on{background:var(--red);border-color:var(--red)}
+.wbtn.used{opacity:.3;text-decoration:line-through}
+.rank{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--panel);border:1px solid var(--line);margin:6px 0}
+.rank .r{font-size:22px;font-weight:900;width:34px;text-align:center}
+.rank.r1{border-color:var(--gold);background:linear-gradient(90deg,#3a2a0c,var(--panel))}
+.qr{background:#fff;border-radius:16px;padding:12px;width:220px;height:220px;margin:6px auto;display:flex;align-items:center;justify-content:center}
+.qr canvas,.qr img{width:196px;height:196px;image-rendering:pixelated}
+.code{font-size:40px;font-weight:900;letter-spacing:.18em;text-align:center;padding-left:.18em;color:#fff}
+.pl{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#14141b;border:1px solid var(--line);margin:5px 0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--green)}
+.dot.off{background:#555}
+.toast{position:fixed;left:50%;bottom:calc(110px + var(--safe-b));transform:translateX(-50%);background:#2b2b36;border:1px solid #444;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:99;max-width:88vw;box-shadow:0 8px 30px #0008;animation:pop .25s}
+.modal{position:fixed;inset:0;background:#000b;z-index:90;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:520px;max-height:88dvh;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + var(--safe-b))}
+.sheet h3{margin:0 0 10px;font-size:19px}
+.sheet p,.sheet li{font-size:14px;line-height:1.6;color:#d6d3dc}
+.sheet ol{padding-left:20px;margin:6px 0}
+.prog{height:8px;border-radius:9px;background:#22222b;overflow:hidden;margin:14px 0 6px}
+.prog i{display:block;height:100%;background:var(--red);width:0%}
+.netbad{background:#5a1420;color:#fff;font-size:12px;text-align:center;padding:4px}
+.spin{width:18px;height:18px;border:2px solid #fff4;border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite;display:inline-block;vertical-align:middle}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toggle{display:flex;align-items:center;gap:8px;font-size:14px;color:#d8d5df;padding:6px 0}
+.toggle input{width:20px;height:20px;accent-color:var(--gold)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+/* qrcode-generator (MIT) Kazuhiko Arase */
+var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(o*r,n*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)},function(t){"function"==typeof define&&define.amd?define([],t):"object"==typeof exports&&(module.exports=t())}(function(){return qrcode});
+</script>
+<script>
+/* ===== 히든 워드 엔진 (데이터·유사도·룰·AI) ===== */
+const DIM = 300;
+const PCT_X_IDX = { 6: 1, 12: 2, 20: 3 };
+
+function makeData(meta, wordsTxt, vecBuf, anchBuf) {
+  const words = wordsTxt.split('\n');
+  const N = words.length;
+  const idx = new Map();
+  words.forEach((w, i) => idx.set(w, i));
+  const V = new Int8Array(vecBuf);
+  const norm = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    let s = 0; const o = i * DIM;
+    for (let k = 0; k < DIM; k++) { const v = V[o + k]; s += v * v; }
+    norm[i] = Math.sqrt(s) || 1;
+  }
+  const A16 = new Int16Array(anchBuf);
+  const A = new Float32Array(A16.length);
+  for (let i = 0; i < A16.length; i++) A[i] = A16[i] / 10000;
+  const candSet = new Set([...meta.pool, ...meta.common]);
+  const cand = Int32Array.from([...candSet]);
+  return { N, words, idx, V, norm, A, pool: meta.pool, common: meta.common, cand, poolSet: new Set(meta.pool) };
+}
+
+function cosIJ(D, i, j) {
+  const V = D.V, a = i * DIM, b = j * DIM;
+  let s = 0;
+  for (let k = 0; k < DIM; k += 4) {
+    s += V[a + k] * V[b + k] + V[a + k + 1] * V[b + k + 1] + V[a + k + 2] * V[b + k + 2] + V[a + k + 3] * V[b + k + 3];
+  }
+  return s / (D.norm[i] * D.norm[j]);
+}
+
+function cosAll(D, h) {
+  const out = new Float32Array(D.N);
+  for (let j = 0; j < D.N; j++) out[j] = cosIJ(D, h, j);
+  return out;
+}
+
+// cos -> 표시 유사도(%) : 정답 단어마다 순위 기준점으로 보정
+function pctFromCos(D, h, s, K) {
+  const A = D.A, o = h * 8;
+  const xs = [A[o + 7], A[o + 6], A[o + 5], A[o + 4], A[o + PCT_X_IDX[K || 12]], A[o + 0], 1.0];
+  const ys = [0, 12, 50, 75, 95, 99, 100];
+  let p;
+  if (s <= xs[0]) p = 0;
+  else {
+    p = 100;
+    for (let k = 0; k < 6; k++) {
+      if (s <= xs[k + 1]) {
+        const d = xs[k + 1] - xs[k];
+        p = ys[k] + (ys[k + 1] - ys[k]) * (d > 1e-9 ? (s - xs[k]) / d : 1);
+        break;
+      }
+    }
+  }
+  const hit = s >= xs[4] - 6e-5;
+  p = hit ? Math.max(p, 95) : Math.min(p, 94.9);
+  return { p: Math.round(p * 10) / 10, hit };
+}
+
+function simPct(D, h, w, K) {
+  if (h === w) return { p: 100, hit: true };
+  return pctFromCos(D, h, cosIJ(D, h, w), K);
+}
+
+function rankOrder(D, h) {
+  const s = cosAll(D, h);
+  const ord = Array.from({ length: D.N }, (_, i) => i);
+  ord.sort((a, b) => s[b] - s[a]);
+  return { s, ord: ord.filter(i => i !== h) };
+}
+
+/* ---------- 난수 ---------- */
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(arr, rng) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function gauss(rng) { let u = 0, v = 0; while (!u) u = rng(); while (!v) v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+function rint(rng, a, b) { return a + Math.floor(rng() * (b - a + 1)); }
+
+/* ---------- AI ---------- */
+const AI_LV = {
+  easy: { name: '쉬움', noise: 9, frac: 0.24, decoy: [1, 3], decoyRange: [72, 94], failP: 0.10, pieceP: 0.3 },
+  normal: { name: '보통', noise: 6, frac: 0.42, decoy: [2, 4], decoyRange: [58, 90], failP: 0.0, pieceP: 0.6 },
+  hard: { name: '어려움', noise: 4, frac: 0.62, decoy: [3, 5], decoyRange: [45, 85], failP: 0.0, pieceP: 0.9 },
+};
+
+// AI 출제자: 이번 힌트 차수에 낼 힌트 목록을 만든다
+function aiPlanHints(D, h, usedSet, level, rng, K, cache) {
+  const L = AI_LV[level] || AI_LV.normal;
+  if (!cache.rank) cache.rank = rankOrder(D, h);
+  const { s, ord } = cache.rank;
+  const Kn = K || 12;
+  const hitCands = ord.slice(0, Kn).filter(i => !usedSet.has(i));
+  const top30 = ord.slice(0, 30);
+  const cent = new Map();
+  for (const n of hitCands) {
+    let t = 0, c = 0;
+    for (const m of top30) { if (m === n) continue; t += cosIJ(D, n, m); c++; }
+    cent.set(n, t / Math.max(c, 1));
+  }
+  hitCands.sort((a, b) => cent.get(a) - cent.get(b)); // 앞쪽일수록 엉뚱한 뜻(헷갈리는 힌트)
+  let hit = null;
+  if (hitCands.length) {
+    const n = hitCands.length;
+    if (level === 'hard') hit = hitCands[Math.min(n - 1, rint(rng, 0, Math.min(1, n - 1)))];
+    else if (level === 'easy') hit = hitCands[Math.max(0, n - 1 - rint(rng, 0, Math.min(2, n - 1)))];
+    else hit = hitCands[rint(rng, Math.floor(n * 0.25), Math.max(Math.floor(n * 0.25), Math.floor(n * 0.75) - 1))];
+  }
+  const fail = rng() < L.failP || hit == null;
+  const nDecoy = fail ? 10 : rint(rng, L.decoy[0], L.decoy[1]);
+  const [lo, hi] = L.decoyRange;
+  // 미끼 힌트 후보: 흔한 단어 중 유사도 범위에 드는 것
+  const pool = [];
+  for (const j of D.common) {
+    if (j === h || usedSet.has(j) || j === hit) continue;
+    const r = pctFromCos(D, h, s[j], Kn);
+    if (!r.hit && r.p >= lo && r.p <= hi) pool.push(j);
+  }
+  let decoys;
+  if (level === 'hard' && hit != null) {
+    // 정답보다 '힌트 단어'에 가까운 미끼로 헷갈리게
+    const scored = pool.map(j => [j, cosIJ(D, j, hit) - s[j] * 0.6 + rng() * 0.05]);
+    scored.sort((a, b) => b[1] - a[1]);
+    decoys = shuffle(scored.slice(0, 40).map(x => x[0]), rng).slice(0, nDecoy);
+  } else {
+    decoys = shuffle(pool, rng).slice(0, nDecoy);
+  }
+  decoys.sort((a, b) => s[a] - s[b]); // 먼 단어부터 점점 가깝게
+  const list = decoys.slice();
+  if (!fail && hit != null) list.push(hit);
+  return list;
+}
+
+// AI 추리: 공개된 힌트·유사도에 가장 잘 맞는 단어를 찾는다
+function aiGuess(D, obs, exclude, level, rng, K, cosCache, fracMul) {
+  const L = AI_LV[level] || AI_LV.normal;
+  const frac = L.frac * (fracMul || 1);
+  const noisy = obs.map(o => ({ w: o.w, hit: o.hit, p: Math.max(0, Math.min(100, o.p + gauss(rng) * L.noise)) }));
+  const cand = D.cand;
+  const cols = noisy.map(o => {
+    let c = cosCache.get(o.w);
+    if (!c) {
+      c = new Float32Array(cand.length);
+      for (let k = 0; k < cand.length; k++) c[k] = cosIJ(D, cand[k], o.w);
+      cosCache.set(o.w, c);
+    }
+    return c;
+  });
+  let b1 = -1, e1 = Infinity, b2 = -1, e2 = Infinity;
+  for (let k = 0; k < cand.length; k++) {
+    const c = cand[k];
+    if (exclude.has(c)) continue;
+    if (rng() > frac) continue;
+    let err = 0;
+    for (let q = 0; q < noisy.length; q++) {
+      const r = pctFromCos(D, c, cols[q][k], K);
+      const d = r.p - noisy[q].p;
+      err += d * d;
+      if (noisy[q].hit && !r.hit) err += 150;
+    }
+    if (D.poolSet.has(c)) err *= 0.92;
+    if (err < e1) { b2 = b1; e2 = e1; b1 = c; e1 = err; }
+    else if (err < e2) { b2 = c; e2 = err; }
+  }
+  return { best: b1, second: b2, e1, e2 };
+}
+
+/* ---------- 게임 ---------- */
+const DEFAULT_SETTINGS = { hintTime: 180, guessTime: 120, pieces: 2, topK: 12, maxHints: 10, phases: 3, autoNext: 0, aiLevel: 'normal' };
+const AI_NAMES = ['알파', '베타', '감마', '델타', '오메가', '시그마', '제타'];
+
+class Game {
+  constructor(D, opts) {
+    this.D = D;
+    this.now = opts.now || (() => Date.now());
+    this.rng = opts.rng || Math.random;
+    this.onChange = opts.onChange || (() => {});
+    this.cache = {}; // 비직렬화 캐시
+    if (opts.restore) { Object.assign(this, { s: opts.restore.s, priv: opts.restore.priv, x: opts.restore.x }); return; }
+    const st = Object.assign({}, DEFAULT_SETTINGS, opts.settings || {});
+    this.s = {
+      seq: 0, phase: 'envelope', round: 1, order: [], turn: 0, setter: null, hp: 1,
+      hints: [], phaseHints: 0, deadline: 0, submitted: {}, reveal: null, wrong: [], history: [],
+      players: [], envelopes: [], log: [], settings: st, final: null,
+    };
+    this.priv = {};
+    this.x = { envWords: [], aiAt: {}, aiPlan: null };
+    for (const p of opts.players) this._addPlayer(p);
+    this._makeEnvelopes();
+    this._log('게임 시작 — 봉투를 고르세요');
+    this._scheduleAI();
+  }
+  snapshot() { return JSON.parse(JSON.stringify({ s: this.s, priv: this.priv, x: this.x })); }
+
+  _addPlayer(p) {
+    this.s.players.push({ id: p.id, name: p.name, kind: p.kind || 'human', level: p.level || null, score: 0, pieces: this.s.settings.pieces, env: false, chosen: false });
+    this.priv[p.id] = { env: null, words: [], hidden: {}, pieceUsedTurn: false, guess: null };
+  }
+  player(id) { return this.s.players.find(p => p.id === id); }
+  _log(t) { this.s.log.push(t); if (this.s.log.length > 40) this.s.log.shift(); }
+  _changed() { this.s.seq++; this.onChange(); }
+  word(i) { return this.D.words[i]; }
+
+  _makeEnvelopes() {
+    const n = Math.min(10, Math.max(4, this.s.players.length + 2));
+    const pool = shuffle(this.D.pool, this.rng);
+    this.x.envWords = [];
+    this.s.envelopes = [];
+    for (let e = 0; e < n; e++) {
+      this.x.envWords.push(pool.slice(e * 5, e * 5 + 5));
+      this.s.envelopes.push({ id: e, by: null });
+    }
+  }
+
+  guessers() { return this.s.players.filter(p => p.id !== this.s.setter); }
+
+  act(pid, a) {
+    const s = this.s, P = this.priv[pid], me = this.player(pid);
+    if (!me || !P) return { ok: false, msg: '참가자가 아니에요' };
+    const D = this.D;
+    switch (a.t) {
+      case 'pick': {
+        if (s.phase !== 'envelope') return { ok: false, msg: '지금은 봉투를 고를 때가 아니에요' };
+        if (P.env != null) return { ok: false, msg: '이미 봉투를 골랐어요' };
+        const env = s.envelopes.find(e => e.id === a.env);
+        if (!env || env.by) return { ok: false, msg: '이미 다른 사람이 가져간 봉투예요' };
+        env.by = pid; P.env = env.id; P.words = this.x.envWords[env.id].slice(); me.env = true;
+        this._log(`${me.name} 님이 ${env.id + 1}번 봉투를 골랐어요`);
+        this._afterPick();
+        this._changed();
+        return { ok: true };
+      }
+      case 'choose': {
+        if (s.phase !== 'choose') return { ok: false, msg: '지금은 히든 워드를 고를 때가 아니에요' };
+        const w = typeof a.word === 'number' ? a.word : D.idx.get(a.word);
+        if (!P.words.includes(w)) return { ok: false, msg: '내 봉투에 있는 단어만 고를 수 있어요' };
+        if (s.round === 2 && P.hidden[1] === w) return { ok: false, msg: '1라운드에 쓴 단어예요' };
+        P.hidden[s.round] = w; me.chosen = true;
+        this._afterChoose();
+        this._changed();
+        return { ok: true };
+      }
+      case 'hint': {
+        if (s.phase !== 'hint' || s.setter !== pid) return { ok: false, msg: '지금은 힌트를 낼 차례가 아니에요' };
+        const w = D.idx.get(String(a.word || '').trim());
+        if (w == null) return { ok: false, msg: '사전에 없는 단어예요 (명사만, 띄어쓰기 없이)' };
+        const h = P.hidden[s.round];
+        if (w === h) return { ok: false, msg: '히든 워드는 힌트로 쓸 수 없어요' };
+        if (s.hints.some(x => x.w === w)) return { ok: false, msg: '이미 나온 단어예요' };
+        const r = simPct(D, h, w, s.settings.topK);
+        s.hints.push({ w, p: r.p, hit: r.hit, hp: s.hp, k: 'h' });
+        s.phaseHints++;
+        if (r.hit) { this._log(`★ ${me.name}: ${D.words[w]} ${r.p}% — 95% 돌파, 힌트 종료`); this._endHintPhase(true); }
+        else if (s.phaseHints >= s.settings.maxHints) this._endHintPhase(false);
+        this._changed();
+        return { ok: true, r };
+      }
+      case 'giveup': {
+        if (s.phase !== 'hint' || (s.setter !== pid && !a.force)) return { ok: false, msg: '지금은 할 수 없어요' };
+        this._endHintPhase(false);
+        this._changed();
+        return { ok: true };
+      }
+      case 'guess': {
+        if (s.phase !== 'guess') return { ok: false, msg: '지금은 추리 시간이 아니에요' };
+        if (pid === s.setter) return { ok: false, msg: '출제자는 추리할 수 없어요' };
+        if (s.submitted[pid]) return { ok: false, msg: '이미 제출했어요' };
+        let ws = (a.words || []).map(x => typeof x === 'number' ? x : D.idx.get(String(x || '').trim())).filter(x => x != null);
+        ws = [...new Set(ws)].slice(0, 2);
+        if (!ws.length && !a.pass) return { ok: false, msg: '사전에 있는 단어를 적어 주세요' };
+        if (ws.length === 2) {
+          if (me.pieces <= 0 || P.pieceUsedTurn) ws = ws.slice(0, 1);
+          else { me.pieces--; P.pieceUsedTurn = true; }
+        }
+        P.guess = ws; s.submitted[pid] = true;
+        if (this.guessers().every(g => s.submitted[g.id])) this._resolve();
+        this._changed();
+        return { ok: true };
+      }
+      case 'next': {
+        if (s.phase === 'order') { this._startTurn(0); this._changed(); return { ok: true }; }
+        if (s.phase === 'reveal') { this._next(); this._changed(); return { ok: true }; }
+        return { ok: false, msg: '' };
+      }
+      case 'force': {
+        if (s.phase === 'hint') this._endHintPhase(false);
+        else if (s.phase === 'guess') this._resolve();
+        else if (s.phase === 'envelope') this._autoPickAll();
+        else if (s.phase === 'choose') this._autoChooseAll();
+        this._changed();
+        return { ok: true };
+      }
+    }
+    return { ok: false, msg: '알 수 없는 동작' };
+  }
+
+  _afterPick() {
+    const s = this.s;
+    const humansDone = s.players.filter(p => p.kind !== 'ai').every(p => p.env);
+    if (humansDone) this._scheduleAI();
+    if (s.players.every(p => p.env)) {
+      s.phase = 'choose'; s.deadline = 0;
+      s.players.forEach(p => { p.chosen = false; });
+      this._log('봉투 공개 — 1라운드 히든 워드를 고르세요');
+      this._scheduleAI();
+    }
+  }
+  _autoPickAll() {
+    for (const p of this.s.players) {
+      if (p.env) continue;
+      const free = this.s.envelopes.filter(e => !e.by);
+      const e = free[Math.floor(this.rng() * free.length)];
+      e.by = p.id; const P = this.priv[p.id]; P.env = e.id; P.words = this.x.envWords[e.id].slice(); p.env = true;
+    }
+    this._afterPick();
+  }
+  _autoChooseAll() {
+    for (const p of this.s.players) {
+      if (p.chosen) continue;
+      const P = this.priv[p.id];
+      const left = P.words.filter(w => w !== P.hidden[1]);
+      P.hidden[this.s.round] = left[Math.floor(this.rng() * left.length)]; p.chosen = true;
+    }
+    this._afterChoose();
+  }
+  _afterChoose() {
+    const s = this.s;
+    if (!s.players.every(p => p.chosen)) return;
+    if (s.round === 1) {
+      s.order = shuffle(s.players.map(p => p.id), this.rng);
+      s.phase = 'order'; s.deadline = s.settings.autoNext ? this.now() + 6000 : 0;
+      this._log('출제 순서 추첨 완료');
+    } else {
+      this._log('2라운드 시작 — 모든 승점 2배');
+      this._startTurn(0);
+    }
+  }
+
+  _startTurn(t) {
+    const s = this.s;
+    s.turn = t; s.setter = s.order[t]; s.hp = 1; s.hints = []; s.reveal = null; s.wrong = []; s.history = [];
+    for (const id in this.priv) { this.priv[id].pieceUsedTurn = false; this.priv[id].guess = null; }
+    this.cache = {};
+    this._log(`${s.round}라운드 ${t + 1}번째 출제자: ${this.player(s.setter).name}`);
+    this._startHintPhase();
+  }
+  _startHintPhase() {
+    const s = this.s;
+    s.phase = 'hint'; s.phaseHints = 0; s.submitted = {};
+    s.deadline = s.settings.hintTime ? this.now() + s.settings.hintTime * 1000 : 0;
+    this.x.aiPlan = null;
+    this._scheduleAI();
+  }
+  _endHintPhase(hit) {
+    const s = this.s, D = this.D;
+    if (!hit) {
+      const h = this.priv[s.setter].hidden[s.round];
+      if (!this.cache.rank) this.cache.rank = rankOrder(D, h);
+      const used = new Set(s.hints.map(x => x.w));
+      const near = this.cache.rank.ord.find(i => !used.has(i));
+      const r = simPct(D, h, near, s.settings.topK);
+      s.hints.push({ w: near, p: r.p, hit: true, hp: s.hp, k: 'n' });
+      this._log(`95% 힌트가 없어 AI가 가장 비슷한 단어 '${D.words[near]}'를 공개했어요`);
+    }
+    s.phase = 'guess'; s.submitted = {};
+    for (const id in this.priv) this.priv[id].guess = null;
+    s.deadline = s.settings.guessTime ? this.now() + s.settings.guessTime * 1000 : 0;
+    this._scheduleAI();
+  }
+  _resolve() {
+    const s = this.s, D = this.D;
+    const h = this.priv[s.setter].hidden[s.round];
+    const mult = s.round === 2 ? 2 : 1;
+    const guesses = [], correct = [], gain = {};
+    for (const g of this.guessers()) {
+      const ws = this.priv[g.id].guess || [];
+      const ok = ws.map(w => w === h);
+      guesses.push({ pid: g.id, words: ws, ok, sub: !!s.submitted[g.id] });
+      if (ok.some(Boolean)) correct.push(g.id);
+      ws.forEach(w => { if (w !== h && !s.wrong.includes(w)) s.wrong.push(w); });
+    }
+    let turnOver;
+    if (correct.length) {
+      for (const id of correct) { this.player(id).score += mult; gain[id] = mult; }
+      turnOver = true;
+      this._log(`정답! ${correct.map(id => this.player(id).name).join(', ')} +${mult}점`);
+    } else {
+      const g = s.hp * mult;
+      this.player(s.setter).score += g; gain[s.setter] = g;
+      turnOver = s.hp >= s.settings.phases;
+      this._log(`아무도 못 맞힘 — 출제자 ${this.player(s.setter).name} +${g}점`);
+    }
+    s.reveal = { guesses, correct, gain, turnOver, hidden: turnOver ? h : null, hp: s.hp };
+    s.history.push(s.reveal);
+    s.phase = 'reveal';
+    s.deadline = s.settings.autoNext ? this.now() + s.settings.autoNext * 1000 : 0;
+  }
+  _next() {
+    const s = this.s;
+    if (!s.reveal.turnOver) { s.hp++; s.reveal = null; this._startHintPhase(); return; }
+    if (s.turn + 1 < s.order.length) { this._startTurn(s.turn + 1); return; }
+    if (s.round === 1) {
+      s.round = 2; s.phase = 'choose'; s.reveal = null; s.hints = []; s.history = []; s.setter = null; s.deadline = 0;
+      s.players.forEach(p => { p.chosen = false; });
+      this._log('1라운드 종료 — 남은 4개 중 2라운드 히든 워드를 고르세요');
+      this._scheduleAI();
+      return;
+    }
+    this._finish();
+  }
+  _finish() {
+    const s = this.s;
+    const ranked = s.players.slice().sort((a, b) => b.score - a.score);
+    let rank = 0, prev = null;
+    s.final = ranked.map((p, i) => { if (p.score !== prev) { rank = i + 1; prev = p.score; } return { pid: p.id, score: p.score, rank, words: [this.priv[p.id].hidden[1], this.priv[p.id].hidden[2]] }; });
+    s.phase = 'final'; s.deadline = 0; s.setter = null;
+    this._log('게임 종료');
+  }
+
+  _scheduleAI() {
+    const s = this.s, now = this.now(), rng = this.rng;
+    const at = this.x.aiAt, f = s.settings.aiSpeed || 1;
+    const R = (a, b) => Math.round(rint(rng, a, b) * f);
+    for (const p of s.players) {
+      if (p.kind !== 'ai') continue;
+      if (s.phase === 'envelope' && !p.env && s.players.filter(q => q.kind !== 'ai').every(q => q.env)) at[p.id] = now + R(400, 1400);
+      else if (s.phase === 'choose' && !p.chosen) at[p.id] = now + R(500, 1500);
+      else if (s.phase === 'guess' && p.id !== s.setter) at[p.id] = now + R(1800, 5500);
+      else if (s.phase === 'hint' && p.id === s.setter) at[p.id] = now + R(1800, 3000);
+      else delete at[p.id];
+    }
+  }
+
+  tick() {
+    const s = this.s, now = this.now();
+    let changed = false;
+    if (s.deadline && now >= s.deadline) {
+      s.deadline = 0;
+      if (s.phase === 'hint') { this._log('힌트 제한시간 종료'); this._endHintPhase(false); }
+      else if (s.phase === 'guess') { this._log('추리 제한시간 종료'); this._resolve(); }
+      else if (s.phase === 'reveal') this._next();
+      else if (s.phase === 'order') this._startTurn(0);
+      changed = true;
+    }
+    for (const id of Object.keys(this.x.aiAt)) {
+      const t = this.x.aiAt[id];
+      if (t == null || now < t) continue;
+      delete this.x.aiAt[id];
+      if (this._aiStep(id)) changed = true;
+    }
+    if (changed) this._changed();
+  }
+
+  _aiStep(id) {
+    const s = this.s, D = this.D, p = this.player(id), P = this.priv[id], rng = this.rng;
+    const lv = p.level || s.settings.aiLevel;
+    if (s.phase === 'envelope' && !p.env) {
+      const free = s.envelopes.filter(e => !e.by);
+      if (!free.length) return false;
+      this.act(id, { t: 'pick', env: free[Math.floor(rng() * free.length)].id });
+      return true;
+    }
+    if (s.phase === 'choose' && !p.chosen) {
+      const left = P.words.filter(w => w !== P.hidden[1]);
+      this.act(id, { t: 'choose', word: left[Math.floor(rng() * left.length)] });
+      return true;
+    }
+    if (s.phase === 'hint' && s.setter === id) {
+      if (!this.x.aiPlan) {
+        const used = new Set(s.hints.map(x => x.w));
+        this.x.aiPlan = aiPlanHints(D, P.hidden[s.round], used, lv, rng, s.settings.topK, this.cache);
+      }
+      const w = this.x.aiPlan.shift();
+      if (w == null) { this.act(id, { t: 'giveup' }); return true; }
+      this.act(id, { t: 'hint', word: D.words[w] });
+      if (s.phase === 'hint') this.x.aiAt[id] = this.now() + Math.round(rint(rng, 1300, 2800) * (s.settings.aiSpeed || 1));
+      return true;
+    }
+    if (s.phase === 'guess' && s.setter !== id && !s.submitted[id]) {
+      const ex = new Set([...s.hints.map(x => x.w), ...s.wrong]);
+      if (!this.cache.cos) this.cache.cos = new Map();
+      const nAI = this.guessers().filter(q => q.kind === 'ai').length;
+      const g = aiGuess(D, s.hints, ex, lv, rng, s.settings.topK, this.cache.cos, 1.5 / (1 + 0.5 * nAI));
+      const L = AI_LV[lv] || AI_LV.normal;
+      const words = [g.best];
+      const close = g.second >= 0 && g.e2 < g.e1 * 1.5 + 20;
+      if (p.pieces > 0 && !P.pieceUsedTurn && close && rng() < L.pieceP * (s.round === 2 ? 1 : 0.6)) words.push(g.second);
+      this.act(id, { t: 'guess', words: words.filter(w => w >= 0) });
+      return true;
+    }
+    return false;
+  }
+
+  // 화면용: 특정 플레이어에게 보여줄 비공개 정보
+  privFor(pid) {
+    const P = this.priv[pid]; if (!P) return null;
+    return { words: P.words, hidden: P.hidden, pieceUsedTurn: P.pieceUsedTurn, guess: P.guess, env: P.env };
+  }
+}
+
+if (typeof module !== 'undefined') module.exports = { makeData, cosIJ, simPct, pctFromCos, rankOrder, aiPlanHints, aiGuess, Game, mulberry, shuffle, AI_LV, AI_NAMES, DEFAULT_SETTINGS };
+
+</script>
+<script>
+/* ===== 온라인: 공개 MQTT 브로커(WebSocket) 위에서 방 코드로 연결 ===== */
+const BROKERS = [
+  { url: 'wss://broker.emqx.io:8084/mqtt', name: 'EMQX' },
+  { url: 'wss://broker.hivemq.com:8884/mqtt', name: 'HiveMQ' },
+  { url: 'wss://test.mosquitto.org:8081/mqtt', name: 'Mosquitto' },
+  { url: 'wss://public.cloud.shiftr.io', user: 'public', pass: 'public', name: 'shiftr' },
+];
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const TOPIC_BASE = 'hdnwd-aaronk/v1/';
+
+function brokerFor(code, override) {
+  if (override) return { url: override, name: 'custom' };
+  const i = CODE_ABC.indexOf((code || 'A')[0]);
+  return BROKERS[(i < 0 ? 0 : i) % BROKERS.length];
+}
+function makeCode(brokerIdx) {
+  let c = '';
+  for (let k = 0; k < 5; k++) c += CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)];
+  // 첫 글자로 브로커를 고정
+  const opts = [];
+  for (let i = 0; i < CODE_ABC.length; i++) if (i % BROKERS.length === brokerIdx) opts.push(CODE_ABC[i]);
+  return opts[Math.floor(Math.random() * opts.length)] + c.slice(1);
+}
+function rid(n) { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < n; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+
+class MQ {
+  constructor(cfg) {
+    this.cfg = cfg; this.ws = null; this.buf = new Uint8Array(0); this.subs = new Set();
+    this.connected = false; this.closed = false; this.pid = 1; this.retry = 0;
+    this.onmsg = () => {}; this.onstatus = () => {};
+    this.enc = new TextEncoder(); this.dec = new TextDecoder();
+    this.cid = 'hw' + rid(12);
+  }
+  connect(timeoutMs) {
+    return new Promise((res, rej) => {
+      let done = false;
+      const to = setTimeout(() => { if (!done) { done = true; this.closed = true; try { this.ws && this.ws.close(); } catch (e) {} rej(new Error('timeout')); } }, timeoutMs || 7000);
+      this._first = (ok, err) => { if (done) return; done = true; clearTimeout(to); ok ? res() : rej(err); };
+      this._open();
+    });
+  }
+  _open() {
+    let ws;
+    try { ws = new WebSocket(this.cfg.url, ['mqtt']); } catch (e) { this._first && this._first(false, e); return; }
+    ws.binaryType = 'arraybuffer';
+    this.ws = ws; this.buf = new Uint8Array(0);
+    ws.onopen = () => this._send(this._connectPkt());
+    ws.onmessage = (ev) => this._feed(new Uint8Array(ev.data));
+    ws.onerror = () => {};
+    ws.onclose = () => {
+      const was = this.connected; this.connected = false;
+      clearInterval(this._ping);
+      if (this._first && !was) { const f = this._first; this._first = null; f(false, new Error('closed')); }
+      if (this.closed) return;
+      this.onstatus('down');
+      const wait = Math.min(15000, 800 * Math.pow(1.7, this.retry++));
+      setTimeout(() => { if (!this.closed) this._open(); }, wait);
+    };
+  }
+  _str(s) { const b = this.enc.encode(s); const o = new Uint8Array(b.length + 2); o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2); return o; }
+  _pkt(h, parts) {
+    let len = 0; for (const p of parts) len += p.length;
+    const vl = []; let x = len;
+    do { let d = x % 128; x = Math.floor(x / 128); if (x > 0) d |= 128; vl.push(d); } while (x > 0);
+    const o = new Uint8Array(1 + vl.length + len); o[0] = h; o.set(vl, 1);
+    let off = 1 + vl.length; for (const p of parts) { o.set(p, off); off += p.length; }
+    return o;
+  }
+  _connectPkt() {
+    let flags = 0x02; const pay = [this._str(this.cid)];
+    if (this.cfg.user) { flags |= 0x80; pay.push(this._str(this.cfg.user)); }
+    if (this.cfg.pass) { flags |= 0x40; pay.push(this._str(this.cfg.pass)); }
+    return this._pkt(0x10, [this._str('MQTT'), new Uint8Array([4, flags, 0, 45]), ...pay]);
+  }
+  _send(u8) { try { if (this.ws && this.ws.readyState === 1) this.ws.send(u8); } catch (e) {} }
+  _feed(chunk) {
+    const nb = new Uint8Array(this.buf.length + chunk.length); nb.set(this.buf); nb.set(chunk, this.buf.length); this.buf = nb;
+    for (;;) {
+      const b = this.buf; if (b.length < 2) return;
+      let mul = 1, len = 0, i = 1, d;
+      do { if (i >= b.length) return; d = b[i++]; len += (d & 127) * mul; mul *= 128; } while (d & 128 && i < 5);
+      if (b.length < i + len) return;
+      const type = b[0], body = b.subarray(i, i + len);
+      this.buf = b.slice(i + len);
+      this._handle(type, body);
+    }
+  }
+  _handle(type, body) {
+    const t = type >> 4;
+    if (t === 2) { // CONNACK
+      if (body[1] === 0) {
+        this.connected = true; this.retry = 0;
+        for (const s of this.subs) this._subPkt(s);
+        clearInterval(this._ping);
+        this._ping = setInterval(() => this._send(new Uint8Array([0xC0, 0])), 20000);
+        if (this._first) { const f = this._first; this._first = null; f(true); }
+        this.onstatus('up');
+      } else if (this._first) { const f = this._first; this._first = null; this.closed = true; f(false, new Error('refused ' + body[1])); }
+    } else if (t === 3) { // PUBLISH
+      const qos = (type >> 1) & 3, retain = type & 1;
+      const tl = (body[0] << 8) | body[1];
+      const topic = this.dec.decode(body.subarray(2, 2 + tl));
+      let off = 2 + tl;
+      if (qos > 0) { const id = (body[off] << 8) | body[off + 1]; off += 2; if (qos === 1) this._send(new Uint8Array([0x40, 2, id >> 8, id & 255])); }
+      this.onmsg(topic, this.dec.decode(body.subarray(off)), !!retain);
+    }
+  }
+  _subPkt(topic) {
+    const id = (this.pid = (this.pid % 65000) + 1);
+    this._send(this._pkt(0x82, [new Uint8Array([id >> 8, id & 255]), this._str(topic), new Uint8Array([0])]));
+  }
+  sub(topic) { this.subs.add(topic); if (this.connected) this._subPkt(topic); }
+  pub(topic, str, retain) {
+    if (!this.connected) return false;
+    this._send(this._pkt(0x30 | (retain ? 1 : 0), [this._str(topic), this.enc.encode(str)]));
+    return true;
+  }
+  close() { this.closed = true; clearInterval(this._ping); try { this._send(new Uint8Array([0xE0, 0])); this.ws && this.ws.close(); } catch (e) {} }
+}
+
+async function connectAnyBroker(override, onTry) {
+  if (override) { const m = new MQ({ url: override }); await m.connect(6000); return { mq: m, idx: 0 }; }
+  const order = [0, 1, 2, 3];
+  let lastErr;
+  for (const i of order) {
+    onTry && onTry(BROKERS[i].name);
+    const m = new MQ(BROKERS[i]);
+    try { await m.connect(6000); return { mq: m, idx: i }; } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('연결 실패');
+}
+
+if (typeof module !== 'undefined') module.exports = { MQ, BROKERS, CODE_ABC, TOPIC_BASE, brokerFor, makeCode, rid, connectAnyBroker };
+
+</script>
+<script>
+'use strict';
+const APP_VER = '0.1.0';
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+const QS = new URLSearchParams(location.search);
+const FAST = QS.get('fast') ? 0.06 : 1;
+const BROKER_OVERRIDE = QS.get('broker') || null;
+const APP_URL = location.origin + location.pathname.replace(/index\.html$/, '');
+const root = $('#root');
+let D = null, ctl = null;
+const ui = {
+  screen: 'loading', name: LS.get('hw-name', ''), mute: LS.get('hw-mute', false), showSecret: false,
+  setup: Object.assign({ nAI: 3, aiLevel: 'normal', hintTime: 180, guessTime: 120, pieces: 2, topK: 12 }, LS.get('hw-setup', {})),
+  joinCode: (QS.get('room') || '').toUpperCase(), status: '', installEvt: null, prevSig: null, panelKey: null,
+};
+
+/* ---------- 공통 UI ---------- */
+function toast(msg, ms) {
+  if (!msg) return;
+  $$('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms || 2200);
+}
+function modal(html, onBind) {
+  closeModal();
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'modal';
+  m.innerHTML = `<div class="sheet">${html}</div>`;
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) closeModal(); });
+  document.body.appendChild(m); onBind && onBind(m);
+}
+function closeModal() { const m = $('#modal'); m && m.remove(); }
+function fmtTime(ms) { if (ms == null) return ''; const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+
+/* ---------- 소리 ---------- */
+const SND = {
+  ctx: null,
+  t(freq, dur, type, vol, delay) {
+    if (ui.mute) return;
+    try {
+      this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const c = this.ctx, o = c.createOscillator(), g = c.createGain(), st = c.currentTime + (delay || 0);
+      o.type = type || 'sine'; o.frequency.setValueAtTime(freq, st);
+      g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(vol || 0.08, st + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, st + (dur || 0.15));
+      o.connect(g); g.connect(c.destination); o.start(st); o.stop(st + (dur || 0.15) + 0.02);
+    } catch (e) {}
+  },
+  hint(p) { this.t(220 + p * 6, 0.18, 'triangle', 0.09); },
+  hit() { this.t(660, 0.12, 'square', 0.06); this.t(990, 0.25, 'square', 0.06, 0.12); try { navigator.vibrate && navigator.vibrate([40, 40, 80]); } catch (e) {} },
+  ok() { [523, 659, 784, 1046].forEach((f, i) => this.t(f, 0.2, 'triangle', 0.09, i * 0.09)); },
+  no() { this.t(180, 0.35, 'sawtooth', 0.05); },
+  tick() { this.t(880, 0.05, 'sine', 0.04); },
+  tap() { this.t(500, 0.05, 'sine', 0.03); },
+};
+
+/* ---------- 데이터 ---------- */
+async function fetchProg(url, onp) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body || !total) { const b = await r.arrayBuffer(); onp && onp(1); return b; }
+  const rd = r.body.getReader(); const out = new Uint8Array(total); let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; out.set(value, got); got += value.length; onp && onp(got / total); }
+  return out.buffer;
+}
+async function loadData() {
+  const v = '?v=1';
+  const setP = f => { const i = $('#prog i'); if (i) i.style.width = Math.round(f * 100) + '%'; };
+  const [meta, words] = await Promise.all([fetch('data/meta.json' + v).then(r => r.json()), fetch('data/words.txt' + v).then(r => r.text())]);
+  const [vec, anch] = await Promise.all([fetchProg('data/vec.bin' + v, setP), fetch('data/anch.bin' + v).then(r => r.arrayBuffer())]);
+  D = makeData(meta, words, vec, anch);
+}
+
+/* ---------- 컨트롤러: 로컬(AI 대전) ---------- */
+class LocalCtl {
+  constructor(st) {
+    this.mode = 'local'; this.me = 'me'; this.isHost = true; this.st = st;
+    const players = [{ id: 'me', name: ui.name || '나', kind: 'human' }];
+    const names = shuffle(AI_NAMES, Math.random);
+    for (let i = 0; i < st.nAI; i++) players.push({ id: 'ai' + i, name: '🤖 ' + names[i], kind: 'ai', level: st.aiLevel });
+    this.game = new Game(D, { settings: { hintTime: st.hintTime, guessTime: st.guessTime, pieces: st.pieces, topK: st.topK, aiLevel: st.aiLevel, aiSpeed: FAST }, players, onChange: () => render() });
+    this.iv = setInterval(() => this.game.tick(), 250);
+  }
+  pub() { return this.game.s; }
+  priv() { return this.game.privFor(this.me); }
+  online() { return {}; }
+  remain(dl) { return dl ? dl - Date.now() : null; }
+  act(a) { const r = this.game.act(this.me, a); if (!r.ok && r.msg) toast(r.msg); return r; }
+  control(a) { return this.act(a); }
+  leave() { clearInterval(this.iv); }
+  rematch() { this.leave(); ctl = new LocalCtl(this.st); render(); }
+}
+
+/* ---------- 컨트롤러: 방장(온라인) ---------- */
+class HostCtl {
+  constructor(o) {
+    this.mode = 'host'; this.isHost = true;
+    this.mq = o.mq; this.code = o.code; this.bidx = o.bidx;
+    this.me = o.me || 'h' + rid(7);
+    this.lobby = o.lobby || { phase: 'lobby', players: [{ id: this.me, name: ui.name || '방장', kind: 'human' }], settings: o.settings, host: this.me };
+    this.game = null; this.seen = o.seen || {}; this.privCache = {}; this.notices = {};
+    if (o.snapshot) this.game = new Game(D, { restore: o.snapshot, onChange: () => this.changed() });
+    this.mq.onmsg = (t, m) => this.onMsg(t, m);
+    this.mq.onstatus = st => { this.up = st === 'up'; if (this.up) this.publish(true); render(); };
+    this.up = true;
+    this.mq.sub(this.T('a'));
+    this.publish(true);
+    this.iv = setInterval(() => this.loop(), 250);
+  }
+  T(x) { return TOPIC_BASE + this.code + '/' + x; }
+  pub() { return this.game ? this.game.s : this.lobby; }
+  priv() { return this.game ? this.game.privFor(this.me) : null; }
+  online() {
+    const o = {}, now = Date.now();
+    for (const p of this.pub().players) o[p.id] = p.kind === 'ai' || p.id === this.me || (now - (this.seen[p.id] || 0) < 35000);
+    return o;
+  }
+  remain(dl) { return dl ? dl - Date.now() : null; }
+  loop() {
+    if (this.game) this.game.tick();
+    const now = Date.now();
+    if (now - (this.lastPub || 0) > 6000) this.publish(true);
+  }
+  changed() { this._dirty = true; clearTimeout(this._pt); this._pt = setTimeout(() => this.publish(false), 60); render(); }
+  publish(force) {
+    const s = Object.assign({}, this.pub(), { now: Date.now(), online: this.online(), host: this.me, code: this.code, ver: APP_VER });
+    this.mq.pub(this.T('s'), JSON.stringify(s), true);
+    this.lastPub = Date.now();
+    if (this.game) {
+      for (const p of this.game.s.players) {
+        if (p.kind === 'ai' || p.id === this.me) continue;
+        const pv = Object.assign({}, this.game.privFor(p.id), { notice: this.notices[p.id] || null });
+        const js = JSON.stringify(pv);
+        if (force || this.privCache[p.id] !== js) { this.mq.pub(this.T('p/' + p.id), js, true); this.privCache[p.id] = js; }
+      }
+    }
+    this.save();
+  }
+  save() {
+    LS.set('hw-host', { code: this.code, bidx: this.bidx, me: this.me, lobby: this.lobby, seen: this.seen, snapshot: this.game ? this.game.snapshot() : null, t: Date.now() });
+  }
+  notice(pid, msg) { this.notices[pid] = { id: Date.now() + Math.random(), msg }; this.publish(true); }
+  onMsg(topic, msg) {
+    if (this.dead || topic !== this.T('a') || !msg) return;
+    let a; try { a = JSON.parse(msg); } catch (e) { return; }
+    const pid = String(a.pid || '').slice(0, 24); if (!pid) return;
+    const name = String(a.name || '').trim().slice(0, 12) || '플레이어';
+    const known = this.pub().players.find(p => p.id === pid);
+    this.seen[pid] = Date.now();
+    if (a.t === 'hb') { if (!known) return; return; }
+    if (a.t === 'join') {
+      if (!this.game) {
+        if (!known) {
+          if (this.lobby.players.length >= 8) { this.mq.pub(this.T('p/' + pid), JSON.stringify({ notice: { id: Date.now(), msg: '방이 가득 찼어요 (최대 8명)' }, full: true }), true); return; }
+          this.lobby.players.push({ id: pid, name, kind: 'human' });
+        } else known.name = name;
+      } else if (!known) {
+        this.mq.pub(this.T('p/' + pid), JSON.stringify({ notice: { id: Date.now(), msg: '이미 시작된 게임이에요' }, started: true }), true); return;
+      }
+      this.publish(true); render(); return;
+    }
+    if (a.t === 'leave') {
+      if (!this.game) { this.lobby.players = this.lobby.players.filter(p => p.id !== pid); this.publish(true); render(); }
+      else { this.seen[pid] = 0; this.publish(true); render(); }
+      return;
+    }
+    if (!this.game || !known) return;
+    if (!['pick', 'choose', 'hint', 'giveup', 'guess'].includes(a.t)) return;
+    const r = this.game.act(pid, { t: a.t, env: a.env, word: a.word, words: a.words });
+    if (!r.ok && r.msg) this.notice(pid, r.msg);
+  }
+  act(a) { if (!this.game) return { ok: false }; const r = this.game.act(this.me, a); if (!r.ok && r.msg) toast(r.msg); return r; }
+  control(a) {
+    if (!this.game) return;
+    if (a.t === 'force') return this.game.act(this.me, { t: 'force' });
+    return this.act(a);
+  }
+  addAI(level) {
+    if (this.game || this.lobby.players.length >= 8) return;
+    const used = new Set(this.lobby.players.map(p => p.name));
+    const nm = AI_NAMES.find(n => !used.has('🤖 ' + n)) || ('AI' + this.lobby.players.length);
+    this.lobby.players.push({ id: 'ai' + rid(5), name: '🤖 ' + nm, kind: 'ai', level });
+    this.publish(true); render();
+  }
+  kick(pid) { if (this.game) return; this.lobby.players = this.lobby.players.filter(p => p.id !== pid || p.id === this.me); this.publish(true); render(); }
+  start() {
+    if (this.lobby.players.length < 2) { toast('2명 이상 필요해요 (AI 추가 가능)'); return; }
+    this.game = new Game(D, { settings: Object.assign({}, this.lobby.settings, { autoNext: FAST < 1 ? 2 : 12, aiSpeed: FAST }), players: this.lobby.players, onChange: () => this.changed() });
+    this.publish(true); go('game');
+  }
+  rematch() { this.game = null; this.privCache = {}; this.publish(true); go('lobby'); }
+  leave() {
+    this.dead = true; clearInterval(this.iv);
+    const closed = JSON.stringify({ phase: 'closed', now: Date.now() });
+    this.mq.pub(this.T('s'), closed, true);
+    for (const p of this.pub().players) if (p.kind !== 'ai' && p.id !== this.me) this.mq.pub(this.T('p/' + p.id), '', true);
+    setTimeout(() => { this.mq.pub(this.T('s'), '', true); this.mq.close(); }, 600);
+    LS.del('hw-host');
+  }
+}
+
+/* ---------- 컨트롤러: 참가자(온라인) ---------- */
+class ClientCtl {
+  constructor(o) {
+    this.mode = 'client'; this.isHost = false;
+    this.mq = o.mq; this.code = o.code; this.me = o.pid; this.name = o.name;
+    this.state = null; this.mine = null; this.offset = 0; this.lastState = 0; this.seenNotice = null;
+    this.mq.onmsg = (t, m, r) => this.onMsg(t, m, r);
+    this.mq.onstatus = st => { this.up = st === 'up'; if (this.up) this.join(); render(); };
+    this.up = true;
+    this.mq.sub(this.T('s')); this.mq.sub(this.T('p/' + this.me));
+    this.join();
+    this.iv = setInterval(() => this.loop(), 1000);
+    this.t0 = Date.now();
+  }
+  T(x) { return TOPIC_BASE + this.code + '/' + x; }
+  send(a) { return this.mq.pub(this.T('a'), JSON.stringify(Object.assign({ pid: this.me, name: this.name }, a)), false); }
+  join() { this.send({ t: 'join' }); }
+  loop() {
+    const now = Date.now();
+    const inRoom = this.state && this.state.players && this.state.players.some(p => p.id === this.me);
+    if (!inRoom && now - (this._lj || 0) > 2500) { this._lj = now; this.join(); }
+    if (now - (this._hb || 0) > 12000) { this._hb = now; this.send({ t: 'hb' }); }
+    if (ui.screen === 'connecting' && !this.state && now - this.t0 > 9000) { ui.status = '방을 찾지 못했어요. 코드를 확인해 주세요.'; render(); }
+    if (this.state && now - this.lastState > 20000 && !this._stale) { this._stale = true; render(); }
+  }
+  onMsg(topic, msg, retained) {
+    if (this.dead) return;
+    if (topic === this.T('s')) {
+      if (!msg) { if (this.state) { this.state = { phase: 'closed' }; render(); } return; }
+      let s; try { s = JSON.parse(msg); } catch (e) { return; }
+      if (!retained && s.now) this.offset = s.now - Date.now();
+      else if (!this.lastState && s.now) this.offset = 0;
+      this.state = s; this.lastState = Date.now(); this._stale = false;
+      if (s.phase === 'closed' && ui.screen === 'connecting') { ui.status = '이 방은 닫혔어요'; }
+      if (s.phase !== 'closed') {
+        const inRoom = s.players && s.players.some(p => p.id === this.me);
+        if (inRoom && ui.screen !== 'game' && ui.screen !== 'lobby') go(s.phase === 'lobby' ? 'lobby' : 'game');
+        else if (inRoom && s.phase === 'lobby' && ui.screen === 'game') go('lobby');
+        else if (inRoom && s.phase !== 'lobby' && ui.screen === 'lobby') go('game');
+      }
+      render();
+    } else if (topic === this.T('p/' + this.me)) {
+      if (!msg) return;
+      let p; try { p = JSON.parse(msg); } catch (e) { return; }
+      if (p.notice && p.notice.id !== this.seenNotice) { this.seenNotice = p.notice.id; if (Date.now() - this.t0 > 1500 || p.full || p.started) toast(p.notice.msg, 3000); }
+      if (p.full || p.started) { ui.status = p.notice ? p.notice.msg : ''; }
+      this.mine = p; render();
+    }
+  }
+  pub() { return this.state || { phase: 'lobby', players: [] }; }
+  priv() { return this.mine; }
+  online() { return (this.state && this.state.online) || {}; }
+  remain(dl) { return dl ? dl - (Date.now() + this.offset) : null; }
+  act(a) {
+    const s = this.pub(), pv = this.priv() || {};
+    if (a.t === 'hint') {
+      const w = D.idx.get(String(a.word || '').trim());
+      if (w == null) { toast('사전에 없는 단어예요 (명사만, 띄어쓰기 없이)'); return { ok: false }; }
+      if (pv.hidden && w === pv.hidden[s.round]) { toast('히든 워드는 힌트로 쓸 수 없어요'); return { ok: false }; }
+      if ((s.hints || []).some(x => x.w === w)) { toast('이미 나온 단어예요'); return { ok: false }; }
+    }
+    if (!this.send(a)) { toast('연결이 끊겨 있어요. 잠시 후 다시 시도해 주세요'); return { ok: false }; }
+    return { ok: true, pending: true };
+  }
+  control() {}
+  leave() { this.dead = true; clearInterval(this.iv); this.send({ t: 'leave' }); setTimeout(() => this.mq.close(), 300); LS.del('hw-client'); }
+}
+
+/* ---------- 화면 전환 ---------- */
+function go(screen) { ui.screen = screen; ui.panelKey = null; window.scrollTo(0, 0); render(true); }
+function leaveGame() {
+  if (ctl) { try { ctl.leave(); } catch (e) {} }
+  ctl = null;
+  if (QS.get('room')) history.replaceState(null, '', location.pathname);
+  go('home');
+}
+
+/* ---------- 렌더 ---------- */
+let rq = false;
+function render(now) {
+  if (now === true) { rq = false; doRender(); return; }
+  if (rq) return; rq = true;
+  requestAnimationFrame(() => { rq = false; doRender(); });
+}
+function doRender() {
+  const f = SCREENS[ui.screen];
+  if (f) f();
+}
+const SCREENS = {
+  loading() {
+    if ($('#prog')) return;
+    root.innerHTML = `<div class="scr"><div class="logo"><div class="en">HIDDEN WORD</div><h1>히든 <span>워드</span></h1><p>유사도 데이터를 불러오는 중…</p></div>
+      <div class="prog" id="prog"><i></i></div><p class="center muted small">처음 한 번만 약 9MB를 받아요. 이후에는 오프라인에서도 열려요.</p></div>`;
+  },
+  home() {
+    const hostSave = LS.get('hw-host', null), cliSave = LS.get('hw-client', null);
+    const fresh = x => x && Date.now() - x.t < 6 * 3600 * 1000;
+    root.innerHTML = `<div class="scr">
+      <div class="logo"><div class="en">HIDDEN WORD</div><h1>히든 <span>워드</span></h1><p>AI가 매긴 유사도로 숨은 단어를 맞혀라</p></div>
+      <div class="stack" style="margin-top:18px">
+        <div><div class="lbl">닉네임</div><input id="nm" class="inp" maxlength="12" placeholder="이름을 입력하세요" value="${esc(ui.name)}"></div>
+        ${fresh(hostSave) ? `<button class="btn gold" id="resumeHost">진행 중인 방 이어하기 · ${esc(hostSave.code)}</button>` : ''}
+        ${fresh(cliSave) && !fresh(hostSave) ? `<button class="btn gold" id="resumeCli">방 다시 들어가기 · ${esc(cliSave.code)}</button>` : ''}
+        <button class="btn pri" id="bAI">🤖 AI 대전</button>
+        <button class="btn" id="bHost">🌐 온라인 방 만들기</button>
+        <button class="btn" id="bJoin">🔑 코드로 참가</button>
+        <div class="row"><button class="btn grow" id="bShare">📲 앱 공유 QR</button><button class="btn grow" id="bRule">📖 룰 설명</button></div>
+      </div>
+      <div class="foot">v${APP_VER} · 유사도: fastText 한국어 벡터(Common Crawl·위키백과)<br>데블스 플랜 '히든 워드' 룰을 참고한 팬메이드 게임</div>
+    </div>`;
+    const nm = $('#nm');
+    nm.oninput = () => { ui.name = nm.value.trim(); LS.set('hw-name', ui.name); };
+    const need = () => { if (!ui.name) { toast('닉네임을 먼저 입력해 주세요'); nm.focus(); return false; } return true; };
+    $('#bAI').onclick = () => { if (need()) go('setupAI'); };
+    $('#bHost').onclick = () => { if (need()) go('setupOnline'); };
+    $('#bJoin').onclick = () => { if (need()) go('join'); };
+    $('#bShare').onclick = () => shareApp();
+    $('#bRule').onclick = () => showRules();
+    const rh = $('#resumeHost'); if (rh) rh.onclick = () => resumeHost(hostSave);
+    const rc = $('#resumeCli'); if (rc) rc.onclick = () => { ui.joinCode = cliSave.code; startJoin(cliSave.code, cliSave.pid); };
+  },
+  setupAI() { setupScreen('ai'); },
+  setupOnline() { setupScreen('online'); },
+  join() {
+    root.innerHTML = `<div class="scr">
+      <div class="top"><button class="ibtn" id="back">←</button><h2>코드로 참가</h2></div>
+      <div class="card stack">
+        <div><div class="lbl">닉네임</div><input id="nm" class="inp" maxlength="12" value="${esc(ui.name)}" placeholder="이름"></div>
+        <div><div class="lbl">방 코드 (5자리)</div><input id="code" class="inp" maxlength="5" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.3em;font-size:22px;font-weight:800" value="${esc(ui.joinCode)}" placeholder="ABCDE"></div>
+        <button class="btn pri" id="go">참가하기</button>
+        <p class="muted small center" id="st">${esc(ui.status)}</p>
+      </div>
+      <p class="muted small center" style="margin-top:14px">방장 화면의 QR을 카메라로 찍으면 바로 들어올 수 있어요.</p>
+    </div>`;
+    $('#back').onclick = () => go('home');
+    $('#nm').oninput = e => { ui.name = e.target.value.trim(); LS.set('hw-name', ui.name); };
+    $('#go').onclick = () => {
+      const c = $('#code').value.trim().toUpperCase();
+      if (!ui.name) { toast('닉네임을 입력해 주세요'); return; }
+      if (c.length !== 5) { toast('5자리 코드를 입력해 주세요'); return; }
+      ui.joinCode = c; startJoin(c);
+    };
+  },
+  connecting() {
+    root.innerHTML = `<div class="scr"><div class="top"><button class="ibtn" id="back">←</button><h2>연결 중</h2></div>
+      <div class="card center" style="padding:28px"><div class="spin"></div><p id="st" style="margin-top:14px">${esc(ui.status || '서버에 연결하는 중…')}</p></div></div>`;
+    $('#back').onclick = () => leaveGame();
+  },
+  lobby() { lobbyScreen(); },
+  game() { gameScreen(); },
+};
+
+function setupScreen(kind) {
+  const st = ui.setup;
+  const opt = (key, list) => `<div class="chips" data-k="${key}">${list.map(([v, l]) => `<button class="chip ${st[key] === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
+  root.innerHTML = `<div class="scr">
+    <div class="top"><button class="ibtn" id="back">←</button><h2>${kind === 'ai' ? 'AI 대전 설정' : '온라인 방 설정'}</h2></div>
+    <div class="stack">
+      ${kind === 'ai' ? `<div class="card"><div class="lbl">AI 인원</div>${opt('nAI', [[1, '1명'], [2, '2명'], [3, '3명'], [4, '4명'], [5, '5명']])}
+        <div class="lbl" style="margin-top:12px">AI 실력</div>${opt('aiLevel', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']])}</div>` : ''}
+      <div class="card"><div class="lbl">힌트 제한시간 (1회 출제)</div>${opt('hintTime', [[0, '없음'], [60, '1분'], [180, '3분'], [300, '5분'], [900, '15분(방송)']])}
+        <div class="lbl" style="margin-top:12px">추리 제한시간</div>${opt('guessTime', [[0, '없음'], [60, '1분'], [120, '2분'], [300, '5분(방송)']])}</div>
+      <div class="card"><div class="lbl">피스 (추가 답안권)</div>${opt('pieces', [[0, '0개'], [1, '1개'], [2, '2개'], [3, '3개'], [5, '5개']])}
+        <div class="lbl" style="margin-top:12px">95% 판정 범위</div>${opt('topK', [[20, '넓게'], [12, '보통'], [6, '좁게']])}
+        <p class="muted small" style="margin:8px 0 0">정답과 가장 비슷한 상위 ${st.topK}개 단어가 95% 이상으로 나와요.</p></div>
+      <button class="btn pri" id="start">${kind === 'ai' ? '게임 시작' : '방 만들기'}</button>
+    </div></div>`;
+  $('#back').onclick = () => go('home');
+  $$('.chips').forEach(g => g.onclick = e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    const k = g.dataset.k, raw = b.dataset.v; st[k] = isNaN(+raw) ? raw : +raw;
+    LS.set('hw-setup', st); setupScreen(kind);
+  });
+  $('#start').onclick = () => {
+    if (kind === 'ai') { ctl = new LocalCtl(Object.assign({}, st)); go('game'); }
+    else startHost();
+  };
+}
+
+async function startHost() {
+  ui.status = '서버에 연결하는 중…'; go('connecting');
+  try {
+    const { mq, idx } = await connectAnyBroker(BROKER_OVERRIDE, n => { ui.status = n + ' 서버에 연결하는 중…'; const e = $('#st'); if (e) e.textContent = ui.status; });
+    const code = makeCode(BROKER_OVERRIDE ? 0 : idx);
+    const st = ui.setup;
+    ctl = new HostCtl({ mq, code, bidx: idx, settings: { hintTime: st.hintTime, guessTime: st.guessTime, pieces: st.pieces, topK: st.topK, aiLevel: 'normal' } });
+    go('lobby');
+  } catch (e) {
+    ui.status = '온라인 서버에 연결하지 못했어요. 와이파이/데이터를 바꿔 다시 시도해 주세요.';
+    render(true);
+  }
+}
+async function resumeHost(sv) {
+  ui.status = '방을 다시 여는 중…'; go('connecting');
+  try {
+    const b = brokerFor(sv.code, BROKER_OVERRIDE);
+    const mq = new MQ(b); await mq.connect(8000);
+    ctl = new HostCtl({ mq, code: sv.code, bidx: sv.bidx, me: sv.me, lobby: sv.lobby, seen: sv.seen, snapshot: sv.snapshot });
+    go(ctl.game ? 'game' : 'lobby');
+  } catch (e) { ui.status = '서버 연결 실패. 다시 시도해 주세요.'; render(true); }
+}
+async function startJoin(code, pid) {
+  ui.status = '방을 찾는 중…'; go('connecting');
+  try {
+    const b = brokerFor(code, BROKER_OVERRIDE);
+    const mq = new MQ(b); await mq.connect(8000);
+    const sv = LS.get('hw-client', null);
+    const myPid = pid || (sv && sv.code === code ? sv.pid : 'c' + rid(7));
+    LS.set('hw-client', { code, pid: myPid, t: Date.now() });
+    ctl = new ClientCtl({ mq, code, pid: myPid, name: ui.name || '플레이어' });
+    history.replaceState(null, '', location.pathname + '?room=' + code + (BROKER_OVERRIDE ? '&broker=' + encodeURIComponent(BROKER_OVERRIDE) : ''));
+  } catch (e) { ui.status = '서버에 연결하지 못했어요. 네트워크를 확인해 주세요.'; render(true); }
+}
+
+function joinUrl(code) { return APP_URL + '?room=' + code + (BROKER_OVERRIDE ? '&broker=' + encodeURIComponent(BROKER_OVERRIDE) : ''); }
+function qrInto(el, text) {
+  try {
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    const n = q.getModuleCount(), sc = Math.max(2, Math.floor(196 / n)), cv = document.createElement('canvas');
+    cv.width = cv.height = n * sc; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect(k * sc, r * sc, sc, sc);
+    el.innerHTML = ''; el.appendChild(cv);
+  } catch (e) { el.textContent = 'QR 생성 실패'; }
+}
+async function shareLink(url, title) {
+  if (navigator.share) { try { await navigator.share({ title, text: title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('링크를 복사했어요'); } catch (e) { prompt('링크를 복사하세요', url); }
+}
+
+function lobbyScreen() {
+  const s = ctl.pub(), on = ctl.online();
+  if (s.phase === 'closed') { closedScreen(); return; }
+  if (s.phase !== 'lobby' && s.players && s.players.some(p => p.id === ctl.me)) { go('game'); return; }
+  const isHost = ctl.isHost;
+  const st = s.settings || {};
+  root.innerHTML = `<div class="scr">
+    <div class="top"><button class="ibtn" id="back">←</button><h2>대기실</h2><button class="ibtn" id="rule">?</button></div>
+    ${ctl.up === false ? '<div class="netbad">연결이 끊겼어요 — 다시 연결하는 중…</div>' : ''}
+    <div class="card center">
+      <div class="lbl">방 코드</div><div class="code" id="code">${esc(ctl.code)}</div>
+      <div class="qr" id="qr"></div>
+      <p class="muted small" style="margin:4px 0 10px">친구가 카메라로 QR을 찍으면 바로 참가해요</p>
+      <div class="row"><button class="btn sm grow" id="shareRoom">🔗 초대 링크 공유</button><button class="btn sm grow" id="copyCode">코드 복사</button></div>
+    </div>
+    <div class="card" style="margin-top:10px">
+      <div class="row"><div class="lbl grow" style="margin:0">참가자 ${s.players.length}/8</div><span class="muted small">힌트 ${st.hintTime ? Math.round(st.hintTime / 60) + '분' : '무제한'} · 추리 ${st.guessTime ? Math.round(st.guessTime / 60) + '분' : '무제한'} · 피스 ${st.pieces}</span></div>
+      ${s.players.map(p => `<div class="pl"><span class="dot ${on[p.id] ? '' : 'off'}"></span><b class="grow">${esc(p.name)}${p.id === ctl.me ? ' (나)' : ''}</b>${p.id === s.host ? '👑' : ''}${p.kind === 'ai' ? `<span class="muted small">${AI_LV[p.level] ? AI_LV[p.level].name : ''}</span>` : ''}${isHost && p.id !== ctl.me ? `<button class="btn sm ghost" data-kick="${esc(p.id)}">✕</button>` : ''}</div>`).join('')}
+      ${isHost ? `<div class="row" style="margin-top:8px"><select id="aiLv" class="inp" style="height:42px;flex:1"><option value="easy">AI 쉬움</option><option value="normal" selected>AI 보통</option><option value="hard">AI 어려움</option></select><button class="btn sm" id="addAI">+ AI 추가</button></div>` : ''}
+    </div>
+    <div style="margin-top:12px">${isHost ? `<button class="btn pri" style="width:100%" id="startG" ${s.players.length < 2 ? 'disabled' : ''}>게임 시작</button>` : `<p class="center muted">방장이 시작하기를 기다리는 중… <span class="spin"></span></p>`}</div>
+    <div class="row" style="margin-top:10px"><button class="btn sm grow ghost" id="shareApp">📲 앱 설치 QR</button></div>
+  </div>`;
+  qrInto($('#qr'), joinUrl(ctl.code));
+  $('#back').onclick = () => { if (confirm(isHost ? '방을 닫을까요?' : '방에서 나갈까요?')) leaveGame(); };
+  $('#rule').onclick = showRules;
+  $('#shareRoom').onclick = () => shareLink(joinUrl(ctl.code), `히든 워드 방 ${ctl.code}에 들어와!`);
+  $('#copyCode').onclick = async () => { try { await navigator.clipboard.writeText(ctl.code); toast('코드를 복사했어요'); } catch (e) { toast(ctl.code); } };
+  $('#shareApp').onclick = shareApp;
+  if (isHost) {
+    $('#addAI').onclick = () => ctl.addAI($('#aiLv').value);
+    $('#startG').onclick = () => ctl.start();
+    $$('[data-kick]').forEach(b => b.onclick = () => ctl.kick(b.dataset.kick));
+  }
+}
+function closedScreen() {
+  root.innerHTML = `<div class="scr"><div class="logo"><h1 style="font-size:30px">방이 닫혔어요</h1><p>방장이 방을 닫았거나 연결이 끊겼어요.</p></div><button class="btn pri" id="home">처음으로</button></div>`;
+  $('#home').onclick = () => leaveGame();
+}
+
+/* ---------- 게임 화면 ---------- */
+const nameOf = (s, id) => { const p = (s.players || []).find(x => x.id === id); return p ? p.name : '?'; };
+function gameScreen() {
+  const s = ctl.pub(), pv = ctl.priv() || {}, me = ctl.me;
+  if (!s || s.phase === 'closed') { closedScreen(); return; }
+  if (s.phase === 'lobby') { go('lobby'); return; }
+  if (!$('#g')) {
+    root.innerHTML = `<div class="g" id="g"><div id="net"></div><header class="gh" id="gh"></header><div class="board" id="board"></div><main class="feed" id="feed"></main><footer class="panel" id="panel"></footer></div>`;
+    ui.panelKey = null;
+  }
+  // 효과음
+  const sig = `${s.round}|${s.turn}|${s.hp}|${(s.hints || []).length}|${s.phase}`;
+  if (ui.prevSig && ui.prevSig !== sig) {
+    const last = (s.hints || [])[s.hints.length - 1];
+    const prevN = +ui.prevSig.split('|')[3];
+    if (s.hints && s.hints.length > prevN && last) { last.hit ? SND.hit() : SND.hint(last.p); }
+    if (s.phase === 'reveal' && !ui.prevSig.endsWith('reveal')) { (s.reveal && s.reveal.correct.includes(me)) || (s.reveal && s.reveal.correct.length === 0 && s.setter === me) ? SND.ok() : SND.no(); }
+  }
+  ui.prevSig = sig;
+  $('#net').innerHTML = (ctl.mode !== 'local' && ctl.up === false) ? '<div class="netbad">연결이 끊겼어요 — 다시 연결하는 중…</div>' : (ctl.mode === 'client' && ctl._stale ? '<div class="netbad">방장 응답이 없어요…</div>' : '');
+  renderHeader(s, me);
+  renderBoard(s, me);
+  renderFeed(s, pv, me);
+  renderPanel(s, pv, me);
+}
+
+function phaseLabel(s) {
+  switch (s.phase) {
+    case 'envelope': return '봉투 고르기';
+    case 'choose': return `${s.round}라운드 히든 워드 고르기`;
+    case 'order': return '출제 순서 추첨';
+    case 'hint': return `${s.hp}차 힌트 ${s.phaseHints}/${s.settings.maxHints}`;
+    case 'guess': return `${s.hp}차 추리`;
+    case 'reveal': return `${s.hp}차 결과`;
+    case 'final': return '최종 결과';
+  }
+  return '';
+}
+function renderHeader(s, me) {
+  const setter = s.setter ? nameOf(s, s.setter) + (s.setter === me ? ' (나)' : '') : '';
+  $('#gh').innerHTML = `<span class="rb ${s.round === 2 ? 'x2' : ''}">${s.round}R${s.round === 2 ? ' ×2' : ''}</span>
+    <div class="gt"><b>${setter ? '출제자 · ' + esc(setter) : esc(phaseLabel(s))}</b><span>${setter ? esc(phaseLabel(s)) : ''}</span></div>
+    <span class="timer" id="timer"></span><button class="ibtn" id="menu">≡</button>`;
+  $('#menu').onclick = gameMenu;
+  updTimer();
+}
+function updTimer() {
+  const el = $('#timer'); if (!el || !ctl) return;
+  const s = ctl.pub(); const r = ctl.remain(s.deadline);
+  if (r == null || !['hint', 'guess', 'reveal', 'order'].includes(s.phase)) { el.textContent = ''; el.className = 'timer'; return; }
+  el.textContent = fmtTime(r);
+  const warn = r < 10500 && s.phase !== 'reveal';
+  el.className = 'timer' + (warn ? ' warn' : '');
+  const sec = Math.ceil(r / 1000);
+  if (warn && sec !== ui.lastTick && sec <= 5 && sec > 0) { ui.lastTick = sec; SND.tick(); }
+}
+setInterval(updTimer, 250);
+
+function renderBoard(s, me) {
+  const on = ctl.online();
+  $('#board').innerHTML = s.players.map(p => {
+    let bd = '';
+    if (p.id === s.setter) bd = '<span class="bd">출제</span>';
+    else if (s.phase === 'guess' && s.submitted && s.submitted[p.id]) bd = '<span class="bd ok">제출</span>';
+    else if (s.phase === 'envelope' && p.env) bd = '<span class="bd ok">✓</span>';
+    else if (s.phase === 'choose' && p.chosen) bd = '<span class="bd ok">✓</span>';
+    const off = ctl.mode !== 'local' && on[p.id] === false;
+    return `<div class="pc ${p.id === me ? 'me' : ''} ${p.id === s.setter ? 'set' : ''} ${off ? 'off' : ''}">${bd}<div class="nm">${esc(p.name)}</div><div class="row" style="gap:6px"><span class="sc">${p.score}</span><span class="pz">${'◆'.repeat(Math.min(p.pieces, 5))}</span></div></div>`;
+  }).join('');
+}
+
+function hintRow(h, i) {
+  const W = D.words[h.w];
+  return `<div class="hint ${h.hit ? 'hit' : ''} ${h.k === 'n' ? 'near' : ''}"><span class="n">${h.k === 'n' ? 'AI<br>공개' : i}</span><span class="w">${esc(W)}</span><div class="bar"><i style="width:${Math.max(2, h.p)}%"></i></div><span class="p">${h.p.toFixed(1)}%${h.hit ? ' ★' : ''}</span></div>`;
+}
+function resultCard(s, r, me) {
+  const mult = s.round === 2 ? 2 : 1;
+  const head = r.correct.length ? `<b style="color:var(--green)">정답자: ${r.correct.map(id => esc(nameOf(s, id))).join(', ')}</b> <span class="muted">+${mult}점씩</span>`
+    : `<b>아무도 못 맞혔어요</b> <span class="muted">→ 출제자 +${r.hp * mult}점</span>`;
+  const gl = r.guesses.map(g => {
+    if (!g.words.length) return `<span class="gw no">${esc(nameOf(s, g.pid))}: ${g.sub ? '패스' : '미제출'}</span>`;
+    return g.words.map((w, k) => `<span class="gw ${g.ok[k] ? 'ok' : 'no'}">${esc(nameOf(s, g.pid))}: ${esc(D.words[w])}${k === 1 ? ' ◆' : ''}</span>`).join('');
+  }).join('');
+  return `<div class="res">${r.hp}차 추리 — ${head}<div class="gl">${gl}</div></div>`;
+}
+function renderFeed(s, pv, me) {
+  const feed = $('#feed');
+  const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60;
+  let html = '';
+  if (s.phase === 'envelope') {
+    html = `<div class="sep">봉투를 하나 고르세요 · 명사 5개가 들어 있어요</div><div class="envs">${s.envelopes.map(e => {
+      const mine = pv.env === e.id;
+      return `<button class="env ${e.by && !mine ? 'taken' : ''} ${mine ? 'mine' : ''}" data-env="${e.id}">✉ ${e.id + 1}<small>${e.by ? esc(nameOf(s, e.by)) : '비어 있음'}</small></button>`;
+    }).join('')}</div>`;
+    if (pv.words && pv.words.length) html += `<div class="sep">내 봉투의 단어</div><div class="words">${pv.words.map(w => `<div class="wbtn" style="display:flex;align-items:center;justify-content:center">${esc(D.words[w])}</div>`).join('')}</div>`;
+  } else if (s.phase === 'choose') {
+    const cur = pv.hidden && pv.hidden[s.round];
+    html = `<div class="sep">${s.round}라운드에 숨길 단어를 고르세요${s.round === 2 ? ' · 2라운드는 승점 2배' : ''}</div>
+      <div class="words">${(pv.words || []).map(w => {
+        const used = s.round === 2 && pv.hidden && pv.hidden[1] === w;
+        return `<button class="wbtn ${cur === w ? 'on' : ''} ${used ? 'used' : ''}" data-choose="${w}" ${used ? 'disabled' : ''}>${esc(D.words[w])}</button>`;
+      }).join('')}</div>
+      <p class="muted small center" style="margin-top:12px">고른 단어는 남에게 보이지 않아요. 다른 사람이 맞히지 못할수록 점수를 얻어요.</p>`;
+  } else if (s.phase === 'order') {
+    html = `<div class="sep">출제 순서</div>${s.order.map((id, i) => `<div class="pl"><b style="width:26px">${i + 1}</b><span class="grow">${esc(nameOf(s, id))}${id === me ? ' (나)' : ''}</span></div>`).join('')}
+      <p class="muted small center" style="margin-top:12px">출제자는 힌트 명사를 말하고, AI가 정답과의 유사도를 공개해요. 95% 이상이 나오면 힌트가 즉시 끝나요.</p>`;
+  } else if (['hint', 'guess', 'reveal'].includes(s.phase)) {
+    const hints = s.hints || [];
+    let n = 0;
+    for (let hp = 1; hp <= s.hp; hp++) {
+      const hs = hints.filter(h => h.hp === hp);
+      html += `<div class="sep">${hp}차 힌트</div>`;
+      if (!hs.length) html += `<p class="muted small center">${s.setter === me ? '힌트 단어를 입력해 보세요' : '힌트를 기다리는 중…'}</p>`;
+      hs.forEach(h => { if (h.k !== 'n') n++; html += hintRow(h, n); });
+      const r = (s.history || [])[hp - 1];
+      if (r) html += resultCard(s, r, me);
+    }
+    if (s.phase === 'reveal' && s.reveal && s.reveal.turnOver) {
+      const h = s.reveal.hidden;
+      html += `<div class="answer"><small>HIDDEN WORD</small><b>${esc(D.words[h])}</b></div>`;
+    }
+  } else if (s.phase === 'final') {
+    const medal = ['🥇', '🥈', '🥉'];
+    html = `<div class="sep">최종 순위</div>${(s.final || []).map(f => `<div class="rank ${f.rank === 1 ? 'r1' : ''}"><span class="r">${medal[f.rank - 1] || f.rank}</span><div class="grow"><b>${esc(nameOf(s, f.pid))}${f.pid === me ? ' (나)' : ''}</b><div class="muted small">히든 워드: ${f.words.map(w => w != null ? esc(D.words[w]) : '-').join(' · ')}</div></div><b style="font-size:22px">${f.score}점</b></div>`).join('')}`;
+  }
+  feed.innerHTML = html;
+  $$('[data-env]', feed).forEach(b => b.onclick = () => { if (pv.env == null) { SND.tap(); ctl.act({ t: 'pick', env: +b.dataset.env }); } });
+  $$('[data-choose]', feed).forEach(b => b.onclick = () => { SND.tap(); ctl.act({ t: 'choose', word: +b.dataset.choose }); });
+  if (atBottom || ui.forceBottom) { feed.scrollTop = feed.scrollHeight; ui.forceBottom = false; }
+}
+
+function renderPanel(s, pv, me) {
+  const panel = $('#panel');
+  const isSetter = s.setter === me;
+  const canCtl = ctl.isHost;
+  const mySub = s.submitted && s.submitted[me];
+  const myP = s.players.find(p => p.id === me) || { pieces: 0 };
+  let key = s.phase + '|' + s.round + '|' + s.turn + '|' + s.hp;
+  let html = '', bind = null;
+  const live = [];
+  if (s.phase === 'envelope') {
+    key += '|' + (pv.env != null);
+    const left = s.players.filter(p => !p.env).length;
+    live.push(pv.env == null ? '위에서 봉투를 하나 고르세요' : `다른 플레이어를 기다리는 중… (${left}명 남음)`);
+    if (canCtl && pv.env != null && left) html = `<button class="btn sm ghost" id="force" style="width:100%">남은 사람 봉투 자동 배정</button>`;
+  } else if (s.phase === 'choose') {
+    key += '|' + !!(pv.hidden && pv.hidden[s.round]);
+    const left = s.players.filter(p => !p.chosen).length;
+    live.push(pv.hidden && pv.hidden[s.round] != null ? `선택 완료: ${D.words[pv.hidden[s.round]]} · 다른 플레이어 ${left}명 대기 중` : '숨길 단어를 탭하세요');
+    if (canCtl && pv.hidden && pv.hidden[s.round] != null && left) html = `<button class="btn sm ghost" id="force" style="width:100%">남은 사람 자동 선택</button>`;
+  } else if (s.phase === 'order') {
+    if (canCtl) html = `<button class="btn pri" id="next" style="width:100%">1라운드 시작</button>`;
+    else live.push('곧 시작해요…');
+  } else if (s.phase === 'hint') {
+    key += '|' + isSetter;
+    if (isSetter) {
+      const hw = pv.hidden ? D.words[pv.hidden[s.round]] : '?';
+      html = `<div class="secret">내 히든 워드 <b id="sec">${ui.showSecret ? esc(hw) : '●●●'}</b><button class="btn sm ghost" id="eye">${ui.showSecret ? '숨기기' : '보기'}</button></div>
+        <form class="row" id="hf" autocomplete="off"><input id="hin" class="inp grow" maxlength="12" placeholder="힌트 명사 입력" enterkeyhint="send" autocomplete="off" autocorrect="off" spellcheck="false"><button class="btn pri" style="min-width:76px">제시</button></form>
+        <div class="row" style="margin-top:6px"><div class="live grow" id="plive"></div><button class="btn sm ghost" id="giveup" style="font-size:12px;color:var(--muted)">그만 내기</button></div>`;
+      live.push(`힌트 ${s.phaseHints}/${s.settings.maxHints} · 95% 이상이 나오면 바로 종료 · 10개 안에 못 내면 AI가 가장 비슷한 단어를 공개`);
+      bind = () => {
+        $('#eye').onclick = () => { ui.showSecret = !ui.showSecret; $('#sec').textContent = ui.showSecret ? hw : '●●●'; $('#eye').textContent = ui.showSecret ? '숨기기' : '보기'; };
+        $('#hf').onsubmit = e => { e.preventDefault(); const i = $('#hin'); const v = i.value.trim(); if (!v) return; const r = ctl.act({ t: 'hint', word: v }); if (r.ok) { i.value = ''; ui.forceBottom = true; } };
+        $('#giveup').onclick = () => { if (confirm('힌트를 그만 낼까요? 95%를 못 넘겨서 AI가 가장 비슷한 단어를 공개해요.')) ctl.act({ t: 'giveup' }); };
+      };
+    } else {
+      const setter = s.players.find(p => p.id === s.setter);
+      live.push(`${setter ? setter.name : '출제자'} 님이 힌트를 고르는 중… (${s.phaseHints}/${s.settings.maxHints})`);
+      if (canCtl && setter && setter.kind !== 'ai') html = `<button class="btn sm ghost" id="force" style="width:100%;margin-top:6px;font-size:12px;color:var(--muted)">출제자 응답 없음 → 힌트 강제 종료</button>`;
+    }
+  } else if (s.phase === 'guess') {
+    key += '|' + isSetter + '|' + !!mySub;
+    if (!isSetter && !mySub) {
+      const canPiece = myP.pieces > 0 && !pv.pieceUsedTurn;
+      html = `<form id="gf" autocomplete="off" class="stack" style="gap:8px">
+          <div class="row"><input id="g1" class="inp grow" maxlength="12" placeholder="히든 워드는?" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false"><button class="btn pri" style="min-width:76px">제출</button></div>
+          ${canPiece ? `<label class="toggle"><input type="checkbox" id="usep"> 피스 1개로 단어 하나 더 적기 (남은 피스 ${myP.pieces})</label><input id="g2" class="inp" maxlength="12" placeholder="추가 단어" style="display:none" autocomplete="off" autocorrect="off" spellcheck="false">` : (pv.pieceUsedTurn ? '<div class="live">이 단어에는 이미 피스를 썼어요</div>' : '')}
+        </form><div class="live" id="plive"></div>`;
+      bind = () => {
+        const up = $('#usep'); if (up) up.onchange = () => { $('#g2').style.display = up.checked ? '' : 'none'; };
+        $('#gf').onsubmit = e => {
+          e.preventDefault();
+          const w1 = $('#g1').value.trim(), w2 = up && up.checked ? $('#g2').value.trim() : '';
+          const ws = [w1, w2].filter(Boolean);
+          if (!ws.length) { toast('단어를 적어 주세요'); return; }
+          for (const w of ws) {
+            const i = D.idx.get(w);
+            if (i == null) { toast(`'${w}'는 사전에 없는 단어예요 — 정답일 수 없어요`); return; }
+            if ((s.hints || []).some(h => h.w === i)) { toast(`'${w}'는 힌트로 나온 단어라 정답이 아니에요`); return; }
+            if ((s.wrong || []).includes(i)) { toast(`'${w}'는 이미 오답으로 밝혀졌어요`); return; }
+          }
+          ctl.act({ t: 'guess', words: ws });
+        };
+      };
+      live.push('다른 사람과 동시에 공개돼요');
+    } else {
+      const g = s.players.filter(p => p.id !== s.setter);
+      const done = g.filter(p => s.submitted && s.submitted[p.id]).length;
+      live.push(isSetter ? `다른 플레이어가 추리 중… (${done}/${g.length} 제출)` : `제출 완료 · 다른 플레이어 대기 중 (${done}/${g.length})`);
+      if (canCtl) html = `<button class="btn sm ghost" id="force" style="width:100%;font-size:12px;color:var(--muted)">추리 마감하기</button>`;
+    }
+  } else if (s.phase === 'reveal') {
+    const r = s.reveal || {};
+    const more = !r.turnOver ? `${s.hp + 1}차 힌트로` : (s.turn + 1 < s.order.length ? '다음 출제자로' : (s.round === 1 ? '2라운드로' : '최종 결과로'));
+    if (canCtl) html = `<button class="btn pri" id="next" style="width:100%">계속 — ${more}</button>`;
+    else live.push(`곧 ${more} 넘어가요…`);
+  } else if (s.phase === 'final') {
+    html = `<div class="row">${canCtl ? '<button class="btn pri grow" id="again">다시 하기</button>' : ''}<button class="btn grow" id="home">처음으로</button></div>`;
+    if (!canCtl) live.push('방장이 다시 하기를 누르면 대기실로 돌아가요');
+  }
+  if (ui.panelKey !== key) {
+    ui.panelKey = key;
+    panel.innerHTML = html + (html.includes('id="plive"') ? '' : '<div class="live" id="plive"></div>');
+    bind && bind();
+    const f = $('#force'); if (f) f.onclick = () => ctl.control({ t: 'force' });
+    const n = $('#next'); if (n) n.onclick = () => ctl.control({ t: 'next' });
+    const ag = $('#again'); if (ag) ag.onclick = () => ctl.rematch();
+    const hm = $('#home'); if (hm) hm.onclick = () => leaveGame();
+  }
+  const pl = $('#plive'); if (pl) pl.textContent = live.join(' ');
+}
+
+function gameMenu() {
+  modal(`<h3>메뉴</h3><div class="stack">
+    <button class="btn" id="mRule">📖 룰 설명</button>
+    ${ctl.mode !== 'local' ? `<button class="btn" id="mInvite">🔗 방 초대 QR · ${esc(ctl.code)}</button>` : ''}
+    <button class="btn" id="mShare">📲 앱 공유 QR</button>
+    <button class="btn" id="mSnd">${ui.mute ? '🔇 소리 켜기' : '🔊 소리 끄기'}</button>
+    <button class="btn" id="mQuit" style="color:var(--red2)">${ctl.mode === 'host' ? '방 닫고 나가기' : '게임 나가기'}</button>
+    <button class="btn ghost" data-close>닫기</button></div>`, m => {
+    $('#mRule', m).onclick = showRules;
+    $('#mShare', m).onclick = shareApp;
+    const inv = $('#mInvite', m); if (inv) inv.onclick = () => inviteModal();
+    $('#mSnd', m).onclick = () => { ui.mute = !ui.mute; LS.set('hw-mute', ui.mute); closeModal(); };
+    $('#mQuit', m).onclick = () => { if (confirm('정말 나갈까요?')) { closeModal(); leaveGame(); } };
+  });
+}
+function inviteModal() {
+  modal(`<h3>방 초대 · ${esc(ctl.code)}</h3><div class="qr" id="mq"></div><p class="center muted small">게임 중에도 끊긴 사람이 다시 들어올 수 있어요 (새 참가는 대기실에서만)</p><button class="btn" id="sh">🔗 링크 공유</button><button class="btn ghost" data-close style="width:100%;margin-top:6px">닫기</button>`, m => {
+    qrInto($('#mq', m), joinUrl(ctl.code));
+    $('#sh', m).onclick = () => shareLink(joinUrl(ctl.code), `히든 워드 방 ${ctl.code}`);
+  });
+}
+function shareApp() {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  modal(`<h3>📲 앱 공유</h3><div class="qr" id="aq"></div>
+    <p class="center muted small">카메라로 QR을 찍으면 앱 페이지가 열려요</p>
+    <div class="stack">
+      <button class="btn" id="sh">🔗 링크 공유 / 복사</button>
+      ${ui.installEvt ? '<button class="btn pri" id="inst">⬇ 이 폰에 앱 설치</button>' : ''}
+    </div>
+    <p style="margin-top:12px"><b>홈 화면에 설치하는 법</b></p>
+    <ol>${ios ? '<li>사파리 아래쪽 <b>공유 버튼</b> → <b>홈 화면에 추가</b></li>' : '<li>크롬 오른쪽 위 <b>⋮</b> → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b></li>'}<li>설치 후에는 오프라인에서도 AI 대전을 할 수 있어요</li></ol>
+    <button class="btn ghost" data-close style="width:100%">닫기</button>`, m => {
+    qrInto($('#aq', m), APP_URL);
+    $('#sh', m).onclick = () => shareLink(APP_URL, '히든 워드 — AI 유사도 추리 게임');
+    const ib = $('#inst', m); if (ib) ib.onclick = async () => { const e = ui.installEvt; ui.installEvt = null; e.prompt(); try { await e.userChoice; } catch (x) {} closeModal(); };
+  });
+}
+function showRules() {
+  modal(`<h3>📖 히든 워드 룰</h3>
+    <p>자신의 히든 워드는 숨기고, 상대의 히든 워드는 맞히는 게임이에요. 유사도는 AI(한국어 단어 벡터)가 계산해요.</p>
+    <ol>
+      <li><b>봉투</b>: 명사 5개가 든 봉투를 하나 고르고, 그중 1개를 1라운드 히든 워드로 정해요.</li>
+      <li><b>힌트</b>: 출제자는 히든 워드와 관련된 명사를 최대 10개까지 말해요. 말할 때마다 정답과의 유사도(%)가 모두에게 공개돼요.</li>
+      <li><b>95% 규칙</b>: 유사도 95% 이상인 힌트가 나오면 힌트가 즉시 끝나요. 10개 안에 못 내면 AI가 정답과 가장 비슷한 단어를 공개해요.</li>
+      <li><b>추리</b>: 나머지는 정답이라 생각하는 단어를 적어 동시에 공개해요. 피스 1개로 단어를 하나 더 적을 수 있어요 (한 단어당 1번).</li>
+      <li><b>점수</b>: 맞힌 사람은 +1점, 출제 종료. 아무도 못 맞히면 출제자가 1차 +1, 2차 +2, 3차 +3점을 얻고 다음 힌트로 넘어가요 (최대 3차).</li>
+      <li><b>2라운드</b>: 남은 4개 중 새 히든 워드를 정해요. 모든 승점이 2배예요.</li>
+    </ol>
+    <p class="muted small">팁: 유사도는 '뜻이 같은 단어'보다 '같은 문맥에 자주 나오는 단어'가 높아요. 동음이의어(사과=과일/사죄)를 이용해 헷갈리게 하는 것이 출제의 묘미예요.</p>
+    <p class="muted small">이 앱의 수치는 방송에서 쓴 AI와 달라요. 원작: 넷플릭스 「데블스 플랜: 데드 어게인」 5일차 메인 매치를 참고한 팬메이드 게임입니다.</p>
+    <button class="btn" data-close style="width:100%;margin-top:8px">닫기</button>`);
+}
+
+/* ---------- PWA ---------- */
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ui.installEvt = e; });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctl && ctl.mode === 'client') ctl.join(); });
+
+/* ---------- 시작 ---------- */
+(async function boot() {
+  render(true);
+  try { await loadData(); }
+  catch (e) { root.innerHTML = `<div class="scr"><div class="logo"><h1 style="font-size:28px">불러오기 실패</h1><p>${esc(e.message)}</p></div><button class="btn pri" onclick="location.reload()">다시 시도</button></div>`; return; }
+  if (ui.joinCode && ui.joinCode.length === 5) {
+    const hs = LS.get('hw-host', null);
+    if (hs && hs.code === ui.joinCode) { go('home'); return; }
+    if (ui.name) { startJoin(ui.joinCode); return; }
+    go('join'); return;
+  }
+  go('home');
+})();
+</script>
+</body>
+</html>
