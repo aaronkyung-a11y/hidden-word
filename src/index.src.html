@@ -52,7 +52,8 @@ input,select{font:inherit;color:var(--text)}
 .ibtn{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#1d1d26;border:1px solid var(--line);font-size:18px}
 .foot{margin-top:auto;padding-top:18px;text-align:center;font-size:12px;color:#5f5c68}
 /* game */
-.g{flex:1;display:flex;flex-direction:column;height:100dvh;max-height:100dvh}
+.g{flex:none;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+#net,.gh,.board,.panel{flex-shrink:0}
 .gh{display:flex;align-items:center;gap:8px;padding:calc(10px + var(--safe-t)) 12px 8px}
 .rb{font-weight:900;font-size:13px;padding:5px 9px;border-radius:9px;background:#26262f;border:1px solid var(--line);white-space:nowrap}
 .rb.x2{background:var(--gold);color:#1b1306;border-color:var(--gold)}
@@ -62,18 +63,18 @@ input,select{font:inherit;color:var(--text)}
 .timer{font-variant-numeric:tabular-nums;font-weight:800;font-size:18px;min-width:58px;text-align:right}
 .timer.warn{color:var(--red2);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.45}}
-.board{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 8px;scrollbar-width:none}
+.board{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:9px 12px 8px;scrollbar-width:none;align-items:flex-start}
 .board::-webkit-scrollbar{display:none}
-.pc{flex:0 0 auto;min-width:84px;padding:7px 9px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:12px;position:relative}
+.pc{flex:1 0 76px;min-width:76px;padding:7px 9px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:12px;position:relative}
 .pc.me{border-color:#ffffff55}
 .pc.set{border-color:var(--red);box-shadow:0 0 0 1px var(--red) inset}
-.pc .nm{font-weight:700;font-size:13px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis}
-.pc .sc{font-size:18px;font-weight:900}
+.pc .nm{font-weight:700;font-size:13px;line-height:1.3;white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.pc .sc{font-size:18px;font-weight:900;line-height:1.2}
 .pc .pz{color:var(--gold);letter-spacing:1px}
 .pc .bd{position:absolute;top:-6px;right:-4px;font-size:10px;padding:2px 5px;border-radius:6px;background:var(--red);font-weight:800}
 .pc .bd.ok{background:var(--green);color:#062}
 .pc.off{opacity:.45}
-.feed{flex:1;overflow-y:auto;padding:4px 12px 12px;-webkit-overflow-scrolling:touch}
+.feed{flex:1 1 0px;min-height:0;overflow-y:auto;padding:4px 12px 12px;-webkit-overflow-scrolling:touch}
 .sep{margin:12px 2px 6px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
 .sep:after{content:"";flex:1;height:1px;background:var(--line)}
 .hint{display:grid;grid-template-columns:22px auto 1fr 76px;align-items:center;gap:8px;padding:9px 10px;margin:5px 0;border-radius:12px;background:var(--panel);border:1px solid var(--line);animation:pop .35s ease}
@@ -162,7 +163,7 @@ const root = $('#root');
 let D = null, ctl = null;
 const ui = {
   screen: 'loading', name: LS.get('hw-name', ''), mute: LS.get('hw-mute', false), showSecret: false,
-  setup: Object.assign({ nAI: 3, aiLevel: 'normal', hintTime: 180, guessTime: 120, pieces: 2, topK: 12 }, LS.get('hw-setup', {})),
+  setup: Object.assign({ nAI: 3, nAIon: 1, aiLevel: 'normal', hintTime: 180, guessTime: 120, pieces: 2, topK: 12 }, LS.get('hw-setup', {})),
   joinCode: (QS.get('room') || '').toUpperCase(), status: '', installEvt: null, prevSig: null, panelKey: null,
 };
 
@@ -333,12 +334,12 @@ class HostCtl {
     if (a.t === 'force') return this.game.act(this.me, { t: 'force' });
     return this.act(a);
   }
-  addAI(level) {
-    if (this.game || this.lobby.players.length >= 8) return;
+  addAI(level, quiet) {
+    if (this.game || this.lobby.players.length >= 8) { if (!quiet) toast('최대 8명까지예요'); return; }
     const used = new Set(this.lobby.players.map(p => p.name));
     const nm = AI_NAMES.find(n => !used.has('🤖 ' + n)) || ('AI' + this.lobby.players.length);
     this.lobby.players.push({ id: 'ai' + rid(5), name: '🤖 ' + nm, kind: 'ai', level });
-    this.publish(true); render();
+    if (!quiet) { this.publish(true); render(); }
   }
   kick(pid) { if (this.game) return; this.lobby.players = this.lobby.players.filter(p => p.id !== pid || p.id === this.me); this.publish(true); render(); }
   start() {
@@ -516,7 +517,10 @@ function setupScreen(kind) {
     <div class="top"><button class="ibtn" id="back">←</button><h2>${kind === 'ai' ? 'AI 대전 설정' : '온라인 방 설정'}</h2></div>
     <div class="stack">
       ${kind === 'ai' ? `<div class="card"><div class="lbl">AI 인원</div>${opt('nAI', [[1, '1명'], [2, '2명'], [3, '3명'], [4, '4명'], [5, '5명']])}
-        <div class="lbl" style="margin-top:12px">AI 실력</div>${opt('aiLevel', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']])}</div>` : ''}
+        <div class="lbl" style="margin-top:12px">AI 실력</div>${opt('aiLevel', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']])}</div>`
+      : `<div class="card"><div class="lbl">함께할 AI</div>${opt('nAIon', [[0, '없음'], [1, '1명'], [2, '2명'], [3, '3명'], [4, '4명']])}
+        <div class="lbl" style="margin-top:12px">AI 실력</div>${opt('aiLevel', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']])}
+        <p class="muted small" style="margin:8px 0 0">대기실에서도 AI를 더하거나 뺄 수 있어요 (전체 최대 8명).</p></div>`}
       <div class="card"><div class="lbl">힌트 제한시간 (1회 출제)</div>${opt('hintTime', [[0, '없음'], [60, '1분'], [180, '3분'], [300, '5분'], [900, '15분(방송)']])}
         <div class="lbl" style="margin-top:12px">추리 제한시간</div>${opt('guessTime', [[0, '없음'], [60, '1분'], [120, '2분'], [300, '5분(방송)']])}</div>
       <div class="card"><div class="lbl">피스 (추가 답안권)</div>${opt('pieces', [[0, '0개'], [1, '1개'], [2, '2개'], [3, '3개'], [5, '5개']])}
@@ -542,7 +546,9 @@ async function startHost() {
     const { mq, idx } = await connectAnyBroker(BROKER_OVERRIDE, n => { ui.status = n + ' 서버에 연결하는 중…'; const e = $('#st'); if (e) e.textContent = ui.status; });
     const code = makeCode(BROKER_OVERRIDE ? 0 : idx);
     const st = ui.setup;
-    ctl = new HostCtl({ mq, code, bidx: idx, settings: { hintTime: st.hintTime, guessTime: st.guessTime, pieces: st.pieces, topK: st.topK, aiLevel: 'normal' } });
+    ctl = new HostCtl({ mq, code, bidx: idx, settings: { hintTime: st.hintTime, guessTime: st.guessTime, pieces: st.pieces, topK: st.topK, aiLevel: st.aiLevel } });
+    for (let i = 0; i < (st.nAIon || 0); i++) ctl.addAI(st.aiLevel, true);
+    ctl.publish(true);
     go('lobby');
   } catch (e) {
     ui.status = '온라인 서버에 연결하지 못했어요. 와이파이/데이터를 바꿔 다시 시도해 주세요.';
@@ -604,7 +610,7 @@ function lobbyScreen() {
     <div class="card" style="margin-top:10px">
       <div class="row"><div class="lbl grow" style="margin:0">참가자 ${s.players.length}/8</div><span class="muted small">힌트 ${st.hintTime ? Math.round(st.hintTime / 60) + '분' : '무제한'} · 추리 ${st.guessTime ? Math.round(st.guessTime / 60) + '분' : '무제한'} · 피스 ${st.pieces}</span></div>
       ${s.players.map(p => `<div class="pl"><span class="dot ${on[p.id] ? '' : 'off'}"></span><b class="grow">${esc(p.name)}${p.id === ctl.me ? ' (나)' : ''}</b>${p.id === s.host ? '👑' : ''}${p.kind === 'ai' ? `<span class="muted small">${AI_LV[p.level] ? AI_LV[p.level].name : ''}</span>` : ''}${isHost && p.id !== ctl.me ? `<button class="btn sm ghost" data-kick="${esc(p.id)}">✕</button>` : ''}</div>`).join('')}
-      ${isHost ? `<div class="row" style="margin-top:8px"><select id="aiLv" class="inp" style="height:42px;flex:1"><option value="easy">AI 쉬움</option><option value="normal" selected>AI 보통</option><option value="hard">AI 어려움</option></select><button class="btn sm" id="addAI">+ AI 추가</button></div>` : ''}
+      ${isHost ? `<div class="row" style="margin-top:8px"><select id="aiLv" class="inp" style="height:42px;flex:1">${['easy', 'normal', 'hard'].map(l => `<option value="${l}" ${(ui.setup.aiLevel || 'normal') === l ? 'selected' : ''}>AI ${AI_LV[l].name}</option>`).join('')}</select><button class="btn sm" id="addAI">🤖 + AI 추가</button></div>` : ''}
     </div>
     <div style="margin-top:12px">${isHost ? `<button class="btn pri" style="width:100%" id="startG" ${s.players.length < 2 ? 'disabled' : ''}>게임 시작</button>` : `<p class="center muted">방장이 시작하기를 기다리는 중… <span class="spin"></span></p>`}</div>
     <div class="row" style="margin-top:10px"><button class="btn sm grow ghost" id="shareApp">📲 앱 설치 QR</button></div>
@@ -714,6 +720,8 @@ function resultCard(s, r, me) {
 function renderFeed(s, pv, me) {
   const feed = $('#feed');
   const atBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 60;
+  const phaseKey = s.phase + '|' + s.turn + '|' + s.hp;
+  if (ui.feedPhase !== phaseKey) { ui.feedPhase = phaseKey; ui.forceBottom = true; }
   let html = '';
   if (s.phase === 'envelope') {
     html = `<div class="sep">봉투를 하나 고르세요 · 명사 5개가 들어 있어요</div><div class="envs">${s.envelopes.map(e => {
