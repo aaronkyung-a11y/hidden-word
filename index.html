@@ -792,7 +792,7 @@ if (typeof module !== 'undefined') module.exports = { MQ, BROKERS, CODE_ABC, TOP
 </script>
 <script>
 'use strict';
-const APP_VER = '0.1.0';
+const APP_VER = '0.1.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -852,20 +852,27 @@ const SND = {
 };
 
 /* ---------- 데이터 ---------- */
-async function fetchProg(url, onp) {
+async function fetchProg(url, expect, onp) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(url + ' ' + r.status);
-  const total = +r.headers.get('content-length') || 0;
-  if (!r.body || !total) { const b = await r.arrayBuffer(); onp && onp(1); return b; }
-  const rd = r.body.getReader(); const out = new Uint8Array(total); let got = 0;
-  for (;;) { const { done, value } = await rd.read(); if (done) break; out.set(value, got); got += value.length; onp && onp(got / total); }
+  if (!r.body || !r.body.getReader) { const b = await r.arrayBuffer(); onp && onp(1); return b; }
+  // 서버가 gzip으로 보내면 content-length(압축 크기)와 실제 바이트 수가 달라서, 크기를 미리 정하지 않고 모은다
+  const rd = r.body.getReader(); const chunks = []; let got = 0;
+  for (;;) {
+    const { done, value } = await rd.read(); if (done) break;
+    chunks.push(value); got += value.length;
+    if (onp && expect) onp(Math.min(1, got / expect));
+  }
+  const out = new Uint8Array(got); let off = 0;
+  for (const c of chunks) { out.set(c, off); off += c.length; }
   return out.buffer;
 }
 async function loadData() {
   const v = '?v=1';
   const setP = f => { const i = $('#prog i'); if (i) i.style.width = Math.round(f * 100) + '%'; };
   const [meta, words] = await Promise.all([fetch('data/meta.json' + v).then(r => r.json()), fetch('data/words.txt' + v).then(r => r.text())]);
-  const [vec, anch] = await Promise.all([fetchProg('data/vec.bin' + v, setP), fetch('data/anch.bin' + v).then(r => r.arrayBuffer())]);
+  const [vec, anch] = await Promise.all([fetchProg('data/vec.bin' + v, meta.n * meta.dim, setP), fetch('data/anch.bin' + v).then(r => r.arrayBuffer())]);
+  if (vec.byteLength !== meta.n * meta.dim || anch.byteLength !== meta.n * 16) throw new Error('데이터 파일 크기가 맞지 않아요 (' + vec.byteLength + ')');
   D = makeData(meta, words, vec, anch);
 }
 
