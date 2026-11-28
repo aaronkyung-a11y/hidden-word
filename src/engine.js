@@ -1,5 +1,6 @@
 /* ===== 히든 워드 엔진 (데이터·유사도·룰·AI) ===== */
 const DIM = 300;
+const POOL_EXCLUDE = new Set(['가지', '기사', '기타', '경기', '위장', '정원', '광대']);
 const PCT_X_IDX = { 6: 1, 12: 2, 20: 3 };
 
 function makeData(meta, wordsTxt, vecBuf, anchBuf) {
@@ -17,9 +18,10 @@ function makeData(meta, wordsTxt, vecBuf, anchBuf) {
   const A16 = new Int16Array(anchBuf);
   const A = new Float32Array(A16.length);
   for (let i = 0; i < A16.length; i++) A[i] = A16[i] / 10000;
-  const candSet = new Set([...meta.pool, ...meta.common]);
+  const pool = meta.pool.filter(i => words[i].length >= 2 && !POOL_EXCLUDE.has(words[i]));
+  const candSet = new Set([...pool, ...meta.common]);
   const cand = Int32Array.from([...candSet]);
-  return { N, words, idx, V, norm, A, pool: meta.pool, common: meta.common, cand, poolSet: new Set(meta.pool) };
+  return { N, words, idx, V, norm, A, pool, common: meta.common, cand, poolSet: new Set(pool) };
 }
 
 function cosIJ(D, i, j) {
@@ -38,7 +40,7 @@ function cosAll(D, h) {
 }
 
 // cos -> 표시 유사도(%) : 정답 단어마다 순위 기준점으로 보정
-function pctFromCos(D, h, s, K) {
+function pctFromCos(D, h, s, K, hitPct) {
   const A = D.A, o = h * 8;
   const xs = [A[o + 7], A[o + 6], A[o + 5], A[o + 4], A[o + PCT_X_IDX[K || 12]], A[o + 0], 1.0];
   const ys = [0, 12, 50, 75, 95, 99, 100];
@@ -54,14 +56,15 @@ function pctFromCos(D, h, s, K) {
       }
     }
   }
-  const hit = s >= xs[4] - 6e-5;
-  p = hit ? Math.max(p, 95) : Math.min(p, 94.9);
+  const H = hitPct || 95;
+  const hit = H >= 95 ? s >= xs[4] - 6e-5 : p >= H;
+  p = hit ? Math.max(p, H) : Math.min(p, H - 0.1);
   return { p: Math.round(p * 10) / 10, hit };
 }
 
-function simPct(D, h, w, K) {
+function simPct(D, h, w, K, hitPct) {
   if (h === w) return { p: 100, hit: true };
-  return pctFromCos(D, h, cosIJ(D, h, w), K);
+  return pctFromCos(D, h, cosIJ(D, h, w), K, hitPct);
 }
 
 function rankOrder(D, h) {
@@ -97,12 +100,17 @@ const AI_LV = {
 };
 
 // AI 출제자: 이번 힌트 차수에 낼 힌트 목록을 만든다
-function aiPlanHints(D, h, usedSet, level, rng, K, cache) {
+function aiPlanHints(D, h, usedSet, level, rng, K, cache, hitPct) {
   const L = AI_LV[level] || AI_LV.normal;
   if (!cache.rank) cache.rank = rankOrder(D, h);
   const { s, ord } = cache.rank;
   const Kn = K || 12;
-  const hitCands = ord.slice(0, Kn).filter(i => !usedSet.has(i));
+  const hitCands = [];
+  for (let r = 0; r < Math.min(ord.length, 300); r++) {
+    const i = ord[r];
+    if (!pctFromCos(D, h, s[i], Kn, hitPct).hit) break;
+    if (!usedSet.has(i)) hitCands.push(i);
+  }
   const top30 = ord.slice(0, 30);
   const cent = new Map();
   for (const n of hitCands) {
@@ -120,12 +128,12 @@ function aiPlanHints(D, h, usedSet, level, rng, K, cache) {
   }
   const fail = rng() < L.failP || hit == null;
   const nDecoy = fail ? 10 : rint(rng, L.decoy[0], L.decoy[1]);
-  const [lo, hi] = L.decoyRange;
+  const hi = Math.min(L.decoyRange[1], (hitPct || 95) - 2), lo = Math.min(L.decoyRange[0], hi - 18);
   // 미끼 힌트 후보: 흔한 단어 중 유사도 범위에 드는 것
   const pool = [];
   for (const j of D.common) {
     if (j === h || usedSet.has(j) || j === hit) continue;
-    const r = pctFromCos(D, h, s[j], Kn);
+    const r = pctFromCos(D, h, s[j], Kn, hitPct);
     if (!r.hit && r.p >= lo && r.p <= hi) pool.push(j);
   }
   let decoys;
@@ -144,7 +152,7 @@ function aiPlanHints(D, h, usedSet, level, rng, K, cache) {
 }
 
 // AI 추리: 공개된 힌트·유사도에 가장 잘 맞는 단어를 찾는다
-function aiGuess(D, obs, exclude, level, rng, K, cosCache, fracMul) {
+function aiGuess(D, obs, exclude, level, rng, K, cosCache, fracMul, hitPct) {
   const L = AI_LV[level] || AI_LV.normal;
   const frac = L.frac * (fracMul || 1);
   const noisy = obs.map(o => ({ w: o.w, hit: o.hit, p: Math.max(0, Math.min(100, o.p + gauss(rng) * L.noise)) }));
@@ -165,7 +173,7 @@ function aiGuess(D, obs, exclude, level, rng, K, cosCache, fracMul) {
     if (rng() > frac) continue;
     let err = 0;
     for (let q = 0; q < noisy.length; q++) {
-      const r = pctFromCos(D, c, cols[q][k], K);
+      const r = pctFromCos(D, c, cols[q][k], K, hitPct);
       const d = r.p - noisy[q].p;
       err += d * d;
       if (noisy[q].hit && !r.hit) err += 150;
@@ -178,7 +186,7 @@ function aiGuess(D, obs, exclude, level, rng, K, cosCache, fracMul) {
 }
 
 /* ---------- 게임 ---------- */
-const DEFAULT_SETTINGS = { hintTime: 180, guessTime: 120, pieces: 2, topK: 12, maxHints: 10, phases: 3, autoNext: 0, aiLevel: 'normal' };
+const DEFAULT_SETTINGS = { hintTime: 180, guessTime: 120, pieces: 2, topK: 12, hitPct: 95, maxHints: 10, phases: 3, autoNext: 0, aiLevel: 'normal' };
 const AI_NAMES = ['알파', '베타', '감마', '델타', '오메가', '시그마', '제타'];
 
 class Game {
@@ -259,10 +267,10 @@ class Game {
         const h = P.hidden[s.round];
         if (w === h) return { ok: false, msg: '히든 워드는 힌트로 쓸 수 없어요' };
         if (s.hints.some(x => x.w === w)) return { ok: false, msg: '이미 나온 단어예요' };
-        const r = simPct(D, h, w, s.settings.topK);
+        const r = simPct(D, h, w, s.settings.topK, s.settings.hitPct);
         s.hints.push({ w, p: r.p, hit: r.hit, hp: s.hp, k: 'h' });
         s.phaseHints++;
-        if (r.hit) { this._log(`★ ${me.name}: ${D.words[w]} ${r.p}% — 95% 돌파, 힌트 종료`); this._endHintPhase(true); }
+        if (r.hit) { this._log(`★ ${me.name}: ${D.words[w]} ${r.p}% — ${s.settings.hitPct || 95}% 돌파, 힌트 종료`); this._endHintPhase(true); }
         else if (s.phaseHints >= s.settings.maxHints) this._endHintPhase(false);
         this._changed();
         return { ok: true, r };
@@ -370,9 +378,9 @@ class Game {
       if (!this.cache.rank) this.cache.rank = rankOrder(D, h);
       const used = new Set(s.hints.map(x => x.w));
       const near = this.cache.rank.ord.find(i => !used.has(i));
-      const r = simPct(D, h, near, s.settings.topK);
+      const r = simPct(D, h, near, s.settings.topK, s.settings.hitPct);
       s.hints.push({ w: near, p: r.p, hit: true, hp: s.hp, k: 'n' });
-      this._log(`95% 힌트가 없어 AI가 가장 비슷한 단어 '${D.words[near]}'를 공개했어요`);
+      this._log(`${s.settings.hitPct || 95}% 힌트가 없어 AI가 가장 비슷한 단어 '${D.words[near]}'를 공개했어요`);
     }
     s.phase = 'guess'; s.submitted = {};
     for (const id in this.priv) this.priv[id].guess = null;
@@ -480,7 +488,7 @@ class Game {
     if (s.phase === 'hint' && s.setter === id) {
       if (!this.x.aiPlan) {
         const used = new Set(s.hints.map(x => x.w));
-        this.x.aiPlan = aiPlanHints(D, P.hidden[s.round], used, lv, rng, s.settings.topK, this.cache);
+        this.x.aiPlan = aiPlanHints(D, P.hidden[s.round], used, lv, rng, s.settings.topK, this.cache, s.settings.hitPct);
       }
       const w = this.x.aiPlan.shift();
       if (w == null) { this.act(id, { t: 'giveup' }); return true; }
@@ -492,7 +500,7 @@ class Game {
       const ex = new Set([...s.hints.map(x => x.w), ...s.wrong]);
       if (!this.cache.cos) this.cache.cos = new Map();
       const nAI = this.guessers().filter(q => q.kind === 'ai').length;
-      const g = aiGuess(D, s.hints, ex, lv, rng, s.settings.topK, this.cache.cos, 1.5 / (1 + 0.5 * nAI));
+      const g = aiGuess(D, s.hints, ex, lv, rng, s.settings.topK, this.cache.cos, 1.5 / (1 + 0.5 * nAI), s.settings.hitPct);
       const L = AI_LV[lv] || AI_LV.normal;
       const words = [g.best];
       const close = g.second >= 0 && g.e2 < g.e1 * 1.5 + 20;

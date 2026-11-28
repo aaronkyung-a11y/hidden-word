@@ -1,4 +1,4 @@
-const APP = 'hw-app-0.1.2';
+const APP = 'hw-app-0.1.3';
 const DATA = 'hw-data-v1';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const DATAF = ['./data/meta.json?v=1', './data/words.txt?v=1', './data/vec.bin?v=1', './data/anch.bin?v=1'];

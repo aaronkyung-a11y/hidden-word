@@ -163,7 +163,7 @@ const root = $('#root');
 let D = null, ctl = null;
 const ui = {
   screen: 'loading', name: LS.get('hw-name', ''), mute: LS.get('hw-mute', false), showSecret: false,
-  setup: Object.assign({ nAI: 3, nAIon: 1, aiLevel: 'normal', hintTime: 180, guessTime: 120, pieces: 2, topK: 12 }, LS.get('hw-setup', {})),
+  setup: Object.assign({ nAI: 3, nAIon: 1, hitPct: 95, aiLevel: 'normal', hintTime: 180, guessTime: 120, pieces: 2, topK: 12 }, LS.get('hw-setup', {})),
   joinCode: (QS.get('room') || '').toUpperCase(), status: '', installEvt: null, prevSig: null, panelKey: null,
 };
 
@@ -237,7 +237,7 @@ class LocalCtl {
     const players = [{ id: 'me', name: ui.name || '나', kind: 'human' }];
     const names = shuffle(AI_NAMES, Math.random);
     for (let i = 0; i < st.nAI; i++) players.push({ id: 'ai' + i, name: '🤖 ' + names[i], kind: 'ai', level: st.aiLevel });
-    this.game = new Game(D, { settings: { hintTime: st.hintTime, guessTime: st.guessTime, pieces: st.pieces, topK: st.topK, aiLevel: st.aiLevel, aiSpeed: FAST }, players, onChange: () => render() });
+    this.game = new Game(D, { settings: { hintTime: st.hintTime, guessTime: st.guessTime, pieces: st.pieces, topK: st.topK, hitPct: st.hitPct || 95, aiLevel: st.aiLevel, aiSpeed: FAST }, players, onChange: () => render() });
     this.iv = setInterval(() => this.game.tick(), 250);
   }
   pub() { return this.game.s; }
@@ -523,9 +523,11 @@ function setupScreen(kind) {
         <p class="muted small" style="margin:8px 0 0">대기실에서도 AI를 더하거나 뺄 수 있어요 (전체 최대 8명).</p></div>`}
       <div class="card"><div class="lbl">힌트 제한시간 (1회 출제)</div>${opt('hintTime', [[0, '없음'], [60, '1분'], [180, '3분'], [300, '5분'], [900, '15분(방송)']])}
         <div class="lbl" style="margin-top:12px">추리 제한시간</div>${opt('guessTime', [[0, '없음'], [60, '1분'], [120, '2분'], [300, '5분(방송)']])}</div>
-      <div class="card"><div class="lbl">피스 (추가 답안권)</div>${opt('pieces', [[0, '0개'], [1, '1개'], [2, '2개'], [3, '3개'], [5, '5개']])}
-        <div class="lbl" style="margin-top:12px">95% 판정 범위</div>${opt('topK', [[20, '넓게'], [12, '보통'], [6, '좁게']])}
-        <p class="muted small" style="margin:8px 0 0">정답과 가장 비슷한 상위 ${st.topK}개 단어가 95% 이상으로 나와요.</p></div>
+      <div class="card"><div class="lbl">힌트 종료 기준</div>${opt('hitPct', [[95, '95% (방송 룰)'], [80, '80% (쉬운 모드)']])}
+        ${st.hitPct >= 95 ? `<div class="lbl" style="margin-top:12px">95% 판정 범위</div>${opt('topK', [[20, '넓게'], [12, '보통'], [6, '좁게']])}
+        <p class="muted small" style="margin:8px 0 0">정답과 가장 비슷한 상위 ${st.topK}개 단어가 95% 이상으로 나와요.</p>`
+        : `<p class="muted small" style="margin:8px 0 0">유사도 80% 이상 힌트가 나오면 힌트가 끝나요. 정답과 가까운 단어 수십 개가 해당돼서 훨씬 수월해요.</p>`}
+        <div class="lbl" style="margin-top:12px">피스 (추가 답안권)</div>${opt('pieces', [[0, '0개'], [1, '1개'], [2, '2개'], [3, '3개'], [5, '5개']])}</div>
       <button class="btn pri" id="start">${kind === 'ai' ? '게임 시작' : '방 만들기'}</button>
     </div></div>`;
   $('#back').onclick = () => go('home');
@@ -546,7 +548,7 @@ async function startHost() {
     const { mq, idx } = await connectAnyBroker(BROKER_OVERRIDE, n => { ui.status = n + ' 서버에 연결하는 중…'; const e = $('#st'); if (e) e.textContent = ui.status; });
     const code = makeCode(BROKER_OVERRIDE ? 0 : idx);
     const st = ui.setup;
-    ctl = new HostCtl({ mq, code, bidx: idx, settings: { hintTime: st.hintTime, guessTime: st.guessTime, pieces: st.pieces, topK: st.topK, aiLevel: st.aiLevel } });
+    ctl = new HostCtl({ mq, code, bidx: idx, settings: { hintTime: st.hintTime, guessTime: st.guessTime, pieces: st.pieces, topK: st.topK, hitPct: st.hitPct || 95, aiLevel: st.aiLevel } });
     for (let i = 0; i < (st.nAIon || 0); i++) ctl.addAI(st.aiLevel, true);
     ctl.publish(true);
     go('lobby');
@@ -608,7 +610,7 @@ function lobbyScreen() {
       <div class="row"><button class="btn sm grow" id="shareRoom">🔗 초대 링크 공유</button><button class="btn sm grow" id="copyCode">코드 복사</button></div>
     </div>
     <div class="card" style="margin-top:10px">
-      <div class="row"><div class="lbl grow" style="margin:0">참가자 ${s.players.length}/8</div><span class="muted small">힌트 ${st.hintTime ? Math.round(st.hintTime / 60) + '분' : '무제한'} · 추리 ${st.guessTime ? Math.round(st.guessTime / 60) + '분' : '무제한'} · 피스 ${st.pieces}</span></div>
+      <div class="row"><div class="lbl grow" style="margin:0">참가자 ${s.players.length}/8</div><span class="muted small">기준 ${st.hitPct || 95}% · 힌트 ${st.hintTime ? Math.round(st.hintTime / 60) + '분' : '무제한'} · 추리 ${st.guessTime ? Math.round(st.guessTime / 60) + '분' : '무제한'} · 피스 ${st.pieces}</span></div>
       ${s.players.map(p => `<div class="pl"><span class="dot ${on[p.id] ? '' : 'off'}"></span><b class="grow">${esc(p.name)}${p.id === ctl.me ? ' (나)' : ''}</b>${p.id === s.host ? '👑' : ''}${p.kind === 'ai' ? `<span class="muted small">${AI_LV[p.level] ? AI_LV[p.level].name : ''}</span>` : ''}${isHost && p.id !== ctl.me ? `<button class="btn sm ghost" data-kick="${esc(p.id)}">✕</button>` : ''}</div>`).join('')}
       ${isHost ? `<div class="row" style="margin-top:8px"><select id="aiLv" class="inp" style="height:42px;flex:1">${['easy', 'normal', 'hard'].map(l => `<option value="${l}" ${(ui.setup.aiLevel || 'normal') === l ? 'selected' : ''}>AI ${AI_LV[l].name}</option>`).join('')}</select><button class="btn sm" id="addAI">🤖 + AI 추가</button></div>` : ''}
     </div>
@@ -663,7 +665,7 @@ function phaseLabel(s) {
     case 'envelope': return '봉투 고르기';
     case 'choose': return `${s.round}라운드 히든 워드 고르기`;
     case 'order': return '출제 순서 추첨';
-    case 'hint': return `${s.hp}차 힌트 ${s.phaseHints}/${s.settings.maxHints}`;
+    case 'hint': return `${s.hp}차 힌트 ${s.phaseHints}/${s.settings.maxHints} · 기준 ${s.settings.hitPct || 95}%`;
     case 'guess': return `${s.hp}차 추리`;
     case 'reveal': return `${s.hp}차 결과`;
     case 'final': return '최종 결과';
@@ -739,7 +741,7 @@ function renderFeed(s, pv, me) {
       <p class="muted small center" style="margin-top:12px">고른 단어는 남에게 보이지 않아요. 다른 사람이 맞히지 못할수록 점수를 얻어요.</p>`;
   } else if (s.phase === 'order') {
     html = `<div class="sep">출제 순서</div>${s.order.map((id, i) => `<div class="pl"><b style="width:26px">${i + 1}</b><span class="grow">${esc(nameOf(s, id))}${id === me ? ' (나)' : ''}</span></div>`).join('')}
-      <p class="muted small center" style="margin-top:12px">출제자는 힌트 명사를 말하고, AI가 정답과의 유사도를 공개해요. 95% 이상이 나오면 힌트가 즉시 끝나요.</p>`;
+      <p class="muted small center" style="margin-top:12px">출제자는 힌트 명사를 말하고, AI가 정답과의 유사도를 공개해요. ${s.settings.hitPct || 95}% 이상이 나오면 힌트가 즉시 끝나요.</p>`;
   } else if (['hint', 'guess', 'reveal'].includes(s.phase)) {
     const hints = s.hints || [];
     let n = 0;
@@ -794,11 +796,11 @@ function renderPanel(s, pv, me) {
       html = `<div class="secret">내 히든 워드 <b id="sec">${ui.showSecret ? esc(hw) : '●●●'}</b><button class="btn sm ghost" id="eye">${ui.showSecret ? '숨기기' : '보기'}</button></div>
         <form class="row" id="hf" autocomplete="off"><input id="hin" class="inp grow" maxlength="12" placeholder="힌트 명사 입력" enterkeyhint="send" autocomplete="off" autocorrect="off" spellcheck="false"><button class="btn pri" style="min-width:76px">제시</button></form>
         <div class="row" style="margin-top:6px"><div class="live grow" id="plive"></div><button class="btn sm ghost" id="giveup" style="font-size:12px;color:var(--muted)">그만 내기</button></div>`;
-      live.push(`힌트 ${s.phaseHints}/${s.settings.maxHints} · 95% 이상이 나오면 바로 종료 · 10개 안에 못 내면 AI가 가장 비슷한 단어를 공개`);
+      live.push(`힌트 ${s.phaseHints}/${s.settings.maxHints} · ${s.settings.hitPct || 95}% 이상이 나오면 바로 종료 · 10개 안에 못 내면 AI가 가장 비슷한 단어를 공개`);
       bind = () => {
         $('#eye').onclick = () => { ui.showSecret = !ui.showSecret; $('#sec').textContent = ui.showSecret ? hw : '●●●'; $('#eye').textContent = ui.showSecret ? '숨기기' : '보기'; };
         $('#hf').onsubmit = e => { e.preventDefault(); const i = $('#hin'); const v = i.value.trim(); if (!v) return; const r = ctl.act({ t: 'hint', word: v }); if (r.ok) { i.value = ''; ui.forceBottom = true; } };
-        $('#giveup').onclick = () => { if (confirm('힌트를 그만 낼까요? 95%를 못 넘겨서 AI가 가장 비슷한 단어를 공개해요.')) ctl.act({ t: 'giveup' }); };
+        $('#giveup').onclick = () => { if (confirm(`힌트를 그만 낼까요? ${s.settings.hitPct || 95}%를 못 넘겨서 AI가 가장 비슷한 단어를 공개해요.`)) ctl.act({ t: 'giveup' }); };
       };
     } else {
       const setter = s.players.find(p => p.id === s.setter);
@@ -900,7 +902,7 @@ function showRules() {
     <ol>
       <li><b>봉투</b>: 명사 5개가 든 봉투를 하나 고르고, 그중 1개를 1라운드 히든 워드로 정해요.</li>
       <li><b>힌트</b>: 출제자는 히든 워드와 관련된 명사를 최대 10개까지 말해요. 말할 때마다 정답과의 유사도(%)가 모두에게 공개돼요.</li>
-      <li><b>95% 규칙</b>: 유사도 95% 이상인 힌트가 나오면 힌트가 즉시 끝나요. 10개 안에 못 내면 AI가 정답과 가장 비슷한 단어를 공개해요.</li>
+      <li><b>95% 규칙</b>: 유사도 95% 이상인 힌트가 나오면 힌트가 즉시 끝나요. 10개 안에 못 내면 AI가 정답과 가장 비슷한 단어를 공개해요. <b>쉬운 모드</b>에서는 기준이 80%예요.</li>
       <li><b>추리</b>: 나머지는 정답이라 생각하는 단어를 적어 동시에 공개해요. 피스 1개로 단어를 하나 더 적을 수 있어요 (한 단어당 1번).</li>
       <li><b>점수</b>: 맞힌 사람은 +1점, 출제 종료. 아무도 못 맞히면 출제자가 1차 +1, 2차 +2, 3차 +3점을 얻고 다음 힌트로 넘어가요 (최대 3차).</li>
       <li><b>2라운드</b>: 남은 4개 중 새 히든 워드를 정해요. 모든 승점이 2배예요.</li>
