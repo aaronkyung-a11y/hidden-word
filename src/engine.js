@@ -9,10 +9,11 @@ function makeData(meta, wordsTxt, vecBuf, anchBuf) {
   const idx = new Map();
   words.forEach((w, i) => idx.set(w, i));
   const V = new Int8Array(vecBuf);
+  const dim = meta.dim || DIM;
   const norm = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    let s = 0; const o = i * DIM;
-    for (let k = 0; k < DIM; k++) { const v = V[o + k]; s += v * v; }
+    let s = 0; const o = i * dim;
+    for (let k = 0; k < dim; k++) { const v = V[o + k]; s += v * v; }
     norm[i] = Math.sqrt(s) || 1;
   }
   const A16 = new Int16Array(anchBuf);
@@ -21,13 +22,13 @@ function makeData(meta, wordsTxt, vecBuf, anchBuf) {
   const pool = meta.pool.filter(i => words[i].length >= 2 && !POOL_EXCLUDE.has(words[i]));
   const candSet = new Set([...pool, ...meta.common]);
   const cand = Int32Array.from([...candSet]);
-  return { N, words, idx, V, norm, A, pool, common: meta.common, cand, poolSet: new Set(pool) };
+  return { N, dim, words, idx, V, norm, A, pool, common: meta.common, cand, poolSet: new Set(pool) };
 }
 
 function cosIJ(D, i, j) {
-  const V = D.V, a = i * DIM, b = j * DIM;
+  const V = D.V, dim = D.dim, a = i * dim, b = j * dim;
   let s = 0;
-  for (let k = 0; k < DIM; k += 4) {
+  for (let k = 0; k < dim; k += 4) {
     s += V[a + k] * V[b + k] + V[a + k + 1] * V[b + k + 1] + V[a + k + 2] * V[b + k + 2] + V[a + k + 3] * V[b + k + 3];
   }
   return s / (D.norm[i] * D.norm[j]);
@@ -67,11 +68,14 @@ function simPct(D, h, w, K, hitPct) {
   return pctFromCos(D, h, cosIJ(D, h, w), K, hitPct);
 }
 
+// 히든 워드가 그대로 들어간 합성어(경찰→경찰관)는 힌트·공개 단어로 쓰지 않는다
+function containsWord(D, h, w) { const H = D.words[h]; return w !== h && H.length >= 2 && D.words[w].includes(H); }
+
 function rankOrder(D, h) {
   const s = cosAll(D, h);
   const ord = Array.from({ length: D.N }, (_, i) => i);
   ord.sort((a, b) => s[b] - s[a]);
-  return { s, ord: ord.filter(i => i !== h) };
+  return { s, ord: ord.filter(i => i !== h && !containsWord(D, h, i)) };
 }
 
 /* ---------- 난수 ---------- */
@@ -94,9 +98,9 @@ function rint(rng, a, b) { return a + Math.floor(rng() * (b - a + 1)); }
 
 /* ---------- AI ---------- */
 const AI_LV = {
-  easy: { name: '쉬움', noise: 9, frac: 0.24, decoy: [1, 3], decoyRange: [72, 94], failP: 0.10, pieceP: 0.3 },
-  normal: { name: '보통', noise: 6, frac: 0.42, decoy: [2, 4], decoyRange: [58, 90], failP: 0.0, pieceP: 0.6 },
-  hard: { name: '어려움', noise: 4, frac: 0.62, decoy: [3, 5], decoyRange: [45, 85], failP: 0.0, pieceP: 0.9 },
+  easy: { name: '쉬움', noise: 9, frac: 0.24, decoy: [1, 3], decoyRange: [78, 94], failP: 0.10, pieceP: 0.3 },
+  normal: { name: '보통', noise: 6, frac: 0.42, decoy: [2, 4], decoyRange: [68, 92], failP: 0.0, pieceP: 0.6 },
+  hard: { name: '어려움', noise: 4, frac: 0.62, decoy: [3, 5], decoyRange: [55, 88], failP: 0.0, pieceP: 0.9 },
 };
 
 // AI 출제자: 이번 힌트 차수에 낼 힌트 목록을 만든다
@@ -132,7 +136,7 @@ function aiPlanHints(D, h, usedSet, level, rng, K, cache, hitPct) {
   // 미끼 힌트 후보: 흔한 단어 중 유사도 범위에 드는 것
   const pool = [];
   for (const j of D.common) {
-    if (j === h || usedSet.has(j) || j === hit) continue;
+    if (j === h || usedSet.has(j) || j === hit || containsWord(D, h, j)) continue;
     const r = pctFromCos(D, h, s[j], Kn, hitPct);
     if (!r.hit && r.p >= lo && r.p <= hi) pool.push(j);
   }
@@ -266,6 +270,7 @@ class Game {
         if (w == null) return { ok: false, msg: '사전에 없는 단어예요 (명사만, 띄어쓰기 없이)' };
         const h = P.hidden[s.round];
         if (w === h) return { ok: false, msg: '히든 워드는 힌트로 쓸 수 없어요' };
+        if (containsWord(D, h, w)) return { ok: false, msg: '히든 워드가 들어간 단어는 힌트로 쓸 수 없어요' };
         if (s.hints.some(x => x.w === w)) return { ok: false, msg: '이미 나온 단어예요' };
         const r = simPct(D, h, w, s.settings.topK, s.settings.hitPct);
         s.hints.push({ w, p: r.p, hit: r.hit, hp: s.hp, k: 'h' });
@@ -518,4 +523,4 @@ class Game {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { makeData, cosIJ, simPct, pctFromCos, rankOrder, aiPlanHints, aiGuess, Game, mulberry, shuffle, AI_LV, AI_NAMES, DEFAULT_SETTINGS };
+if (typeof module !== 'undefined') module.exports = { containsWord, makeData, cosIJ, simPct, pctFromCos, rankOrder, aiPlanHints, aiGuess, Game, mulberry, shuffle, AI_LV, AI_NAMES, DEFAULT_SETTINGS };

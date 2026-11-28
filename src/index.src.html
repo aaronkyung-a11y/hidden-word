@@ -222,7 +222,7 @@ async function fetchProg(url, expect, onp) {
   return out.buffer;
 }
 async function loadData() {
-  const v = '?v=1';
+  const v = '?v=2';
   const setP = f => { const i = $('#prog i'); if (i) i.style.width = Math.round(f * 100) + '%'; };
   const [meta, words] = await Promise.all([fetch('data/meta.json' + v).then(r => r.json()), fetch('data/words.txt' + v).then(r => r.text())]);
   const [vec, anch] = await Promise.all([fetchProg('data/vec.bin' + v, meta.n * meta.dim, setP), fetch('data/anch.bin' + v).then(r => r.arrayBuffer())]);
@@ -417,6 +417,7 @@ class ClientCtl {
       const w = D.idx.get(String(a.word || '').trim());
       if (w == null) { toast('사전에 없는 단어예요 (명사만, 띄어쓰기 없이)'); return { ok: false }; }
       if (pv.hidden && w === pv.hidden[s.round]) { toast('히든 워드는 힌트로 쓸 수 없어요'); return { ok: false }; }
+      if (pv.hidden && containsWord(D, pv.hidden[s.round], w)) { toast('히든 워드가 들어간 단어는 힌트로 쓸 수 없어요'); return { ok: false }; }
       if ((s.hints || []).some(x => x.w === w)) { toast('이미 나온 단어예요'); return { ok: false }; }
     }
     if (!this.send(a)) { toast('연결이 끊겨 있어요. 잠시 후 다시 시도해 주세요'); return { ok: false }; }
@@ -450,7 +451,7 @@ const SCREENS = {
   loading() {
     if ($('#prog')) return;
     root.innerHTML = `<div class="scr"><div class="logo"><div class="en">HIDDEN WORD</div><h1>히든 <span>워드</span></h1><p>유사도 데이터를 불러오는 중…</p></div>
-      <div class="prog" id="prog"><i></i></div><p class="center muted small">처음 한 번만 약 9MB를 받아요. 이후에는 오프라인에서도 열려요.</p></div>`;
+      <div class="prog" id="prog"><i></i></div><p class="center muted small">처음 한 번만 약 10MB를 받아요. 이후에는 오프라인에서도 열려요.</p></div>`;
   },
   home() {
     const hostSave = LS.get('hw-host', null), cliSave = LS.get('hw-client', null);
@@ -466,7 +467,7 @@ const SCREENS = {
         <button class="btn" id="bJoin">🔑 코드로 참가</button>
         <div class="row"><button class="btn grow" id="bShare">📲 앱 공유 QR</button><button class="btn grow" id="bRule">📖 룰 설명</button></div>
       </div>
-      <div class="foot">v${APP_VER} · 유사도: fastText 한국어 벡터(Common Crawl·위키백과)<br>데블스 플랜 '히든 워드' 룰을 참고한 팬메이드 게임</div>
+      <div class="foot">v${APP_VER} · 유사도: fastText 한국어 벡터 + ko-sroberta 문장 모델 앙상블<br>데블스 플랜 '히든 워드' 룰을 참고한 팬메이드 게임</div>
     </div>`;
     const nm = $('#nm');
     nm.oninput = () => { ui.name = nm.value.trim(); LS.set('hw-name', ui.name); };
@@ -901,13 +902,13 @@ function showRules() {
     <p>자신의 히든 워드는 숨기고, 상대의 히든 워드는 맞히는 게임이에요. 유사도는 AI(한국어 단어 벡터)가 계산해요.</p>
     <ol>
       <li><b>봉투</b>: 명사 5개가 든 봉투를 하나 고르고, 그중 1개를 1라운드 히든 워드로 정해요.</li>
-      <li><b>힌트</b>: 출제자는 히든 워드와 관련된 명사를 최대 10개까지 말해요. 말할 때마다 정답과의 유사도(%)가 모두에게 공개돼요.</li>
+      <li><b>힌트</b>: 출제자는 히든 워드와 관련된 명사를 최대 10개까지 말해요. 말할 때마다 정답과의 유사도(%)가 모두에게 공개돼요. 히든 워드가 그대로 들어간 단어(경찰→경찰관)는 쓸 수 없어요.</li>
       <li><b>95% 규칙</b>: 유사도 95% 이상인 힌트가 나오면 힌트가 즉시 끝나요. 10개 안에 못 내면 AI가 정답과 가장 비슷한 단어를 공개해요. <b>쉬운 모드</b>에서는 기준이 80%예요.</li>
       <li><b>추리</b>: 나머지는 정답이라 생각하는 단어를 적어 동시에 공개해요. 피스 1개로 단어를 하나 더 적을 수 있어요 (한 단어당 1번).</li>
       <li><b>점수</b>: 맞힌 사람은 +1점, 출제 종료. 아무도 못 맞히면 출제자가 1차 +1, 2차 +2, 3차 +3점을 얻고 다음 힌트로 넘어가요 (최대 3차).</li>
       <li><b>2라운드</b>: 남은 4개 중 새 히든 워드를 정해요. 모든 승점이 2배예요.</li>
     </ol>
-    <p class="muted small">팁: 유사도는 '뜻이 같은 단어'보다 '같은 문맥에 자주 나오는 단어'가 높아요. 동음이의어(사과=과일/사죄)를 이용해 헷갈리게 하는 것이 출제의 묘미예요.</p>
+    <p class="muted small">팁: 유사도는 두 AI(문서 속 함께 쓰임 + 문장 의미)를 합쳐 계산해요. 동음이의어(사과=과일/사죄)를 이용해 헷갈리게 하는 것이 출제의 묘미예요.</p>
     <p class="muted small">이 앱의 수치는 방송에서 쓴 AI와 달라요. 원작: 넷플릭스 「데블스 플랜: 데드 어게인」 5일차 메인 매치를 참고한 팬메이드 게임입니다.</p>
     <button class="btn" data-close style="width:100%;margin-top:8px">닫기</button>`);
 }
