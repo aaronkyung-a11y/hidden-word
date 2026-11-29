@@ -131,6 +131,8 @@ input,select{font:inherit;color:var(--text)}
 @keyframes sp{to{transform:rotate(360deg)}}
 .toggle{display:flex;align-items:center;gap:8px;font-size:14px;color:#d8d5df;padding:6px 0}
 .toggle input{width:20px;height:20px;accent-color:var(--gold)}
+.rng{width:100%;height:32px;margin:10px 0 2px;accent-color:var(--red)}
+.hpv{font-size:24px;font-weight:900;color:var(--red2);font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -806,7 +808,7 @@ if (typeof module !== 'undefined') module.exports = { MQ, BROKERS, CODE_ABC, TOP
 </script>
 <script>
 'use strict';
-const APP_VER = '0.2.0';
+const APP_VER = '0.2.1';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1171,6 +1173,19 @@ const SCREENS = {
   game() { gameScreen(); },
 };
 
+// 기준 %에 해당하는 단어가 대략 몇 개인지 (점수 환산 기준점: 1위 99%, K위 95%, 100위 75%, 1000위 50%)
+function hitDesc(H, K) {
+  if (H >= 95) return `정답과 가장 가까운 상위 ${K}개 단어만 95% 이상이에요. 방송과 같은 난이도예요.`;
+  const pts = [[95, K], [75, 100], [50, 1000]];
+  let n = 100;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [p0, r0] = pts[i], [p1, r1] = pts[i + 1];
+    if (H <= p0 && H >= p1) { const t = (p0 - H) / (p0 - p1); n = Math.exp(Math.log(r0) + t * (Math.log(r1) - Math.log(r0))); break; }
+  }
+  n = n < 30 ? Math.round(n) : Math.round(n / 5) * 5;
+  return `${H}% 이상 힌트가 나오면 힌트가 끝나요. 정답과 가까운 약 ${n}개 단어가 해당돼요(추정).`;
+}
+
 function setupScreen(kind) {
   const st = ui.setup;
   const opt = (key, list) => `<div class="chips" data-k="${key}">${list.map(([v, l]) => `<button class="chip ${st[key] === v ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -1184,14 +1199,21 @@ function setupScreen(kind) {
         <p class="muted small" style="margin:8px 0 0">대기실에서도 AI를 더하거나 뺄 수 있어요 (전체 최대 8명).</p></div>`}
       <div class="card"><div class="lbl">힌트 제한시간 (1회 출제)</div>${opt('hintTime', [[0, '없음'], [60, '1분'], [180, '3분'], [300, '5분'], [900, '15분(방송)']])}
         <div class="lbl" style="margin-top:12px">추리 제한시간</div>${opt('guessTime', [[0, '없음'], [60, '1분'], [120, '2분'], [300, '5분(방송)']])}</div>
-      <div class="card"><div class="lbl">힌트 종료 기준</div>${opt('hitPct', [[95, '95% (방송 룰)'], [80, '80% (쉬운 모드)']])}
-        ${st.hitPct >= 95 ? `<div class="lbl" style="margin-top:12px">95% 판정 범위</div>${opt('topK', [[20, '넓게'], [12, '보통'], [6, '좁게']])}
-        <p class="muted small" style="margin:8px 0 0">정답과 가장 비슷한 상위 ${st.topK}개 단어가 95% 이상으로 나와요.</p>`
-        : `<p class="muted small" style="margin:8px 0 0">유사도 80% 이상 힌트가 나오면 힌트가 끝나요. 정답과 가까운 단어 수십 개가 해당돼서 훨씬 수월해요.</p>`}
+      <div class="card"><div class="row"><div class="lbl grow" style="margin:0">힌트 종료 기준</div><b id="hpv" class="hpv">${st.hitPct}%</b></div>
+        <input type="range" id="hp" class="rng" min="80" max="95" step="1" value="${st.hitPct}">
+        <div class="row small muted" style="justify-content:space-between"><span>80% · 쉬움</span><span>95% · 방송 룰</span></div>
+        <p class="muted small" id="hpd" style="margin:8px 0 0">${hitDesc(st.hitPct, st.topK)}</p>
+        <div id="topk" style="${st.hitPct >= 95 ? '' : 'display:none'}"><div class="lbl" style="margin-top:12px">95% 판정 범위</div>${opt('topK', [[20, '넓게'], [12, '보통'], [6, '좁게']])}</div>
         <div class="lbl" style="margin-top:12px">피스 (추가 답안권)</div>${opt('pieces', [[0, '0개'], [1, '1개'], [2, '2개'], [3, '3개'], [5, '5개']])}</div>
       <button class="btn pri" id="start">${kind === 'ai' ? '게임 시작' : '방 만들기'}</button>
     </div></div>`;
   $('#back').onclick = () => go('home');
+  const hp = $('#hp');
+  hp.oninput = () => {
+    st.hitPct = +hp.value; LS.set('hw-setup', st);
+    $('#hpv').textContent = st.hitPct + '%'; $('#hpd').textContent = hitDesc(st.hitPct, st.topK);
+    $('#topk').style.display = st.hitPct >= 95 ? '' : 'none';
+  };
   $$('.chips').forEach(g => g.onclick = e => {
     const b = e.target.closest('.chip'); if (!b) return;
     const k = g.dataset.k, raw = b.dataset.v; st[k] = isNaN(+raw) ? raw : +raw;
@@ -1563,7 +1585,7 @@ function showRules() {
     <ol>
       <li><b>봉투</b>: 명사 5개가 든 봉투를 하나 고르고, 그중 1개를 1라운드 히든 워드로 정해요.</li>
       <li><b>힌트</b>: 출제자는 히든 워드와 관련된 명사를 최대 10개까지 말해요. 말할 때마다 정답과의 유사도(%)가 모두에게 공개돼요. 히든 워드가 그대로 들어간 단어(경찰→경찰관)는 쓸 수 없어요.</li>
-      <li><b>95% 규칙</b>: 유사도 95% 이상인 힌트가 나오면 힌트가 즉시 끝나요. 10개 안에 못 내면 AI가 정답과 가장 비슷한 단어를 공개해요. <b>쉬운 모드</b>에서는 기준이 80%예요.</li>
+      <li><b>95% 규칙</b>: 유사도 95% 이상인 힌트가 나오면 힌트가 즉시 끝나요. 10개 안에 못 내면 AI가 정답과 가장 비슷한 단어를 공개해요. 방 설정에서 기준을 80~95% 사이로 바꿀 수 있어요.</li>
       <li><b>추리</b>: 나머지는 정답이라 생각하는 단어를 적어 동시에 공개해요. 피스 1개로 단어를 하나 더 적을 수 있어요 (한 단어당 1번).</li>
       <li><b>점수</b>: 맞힌 사람은 +1점, 출제 종료. 아무도 못 맞히면 출제자가 1차 +1, 2차 +2, 3차 +3점을 얻고 다음 힌트로 넘어가요 (최대 3차).</li>
       <li><b>2라운드</b>: 남은 4개 중 새 히든 워드를 정해요. 모든 승점이 2배예요.</li>
