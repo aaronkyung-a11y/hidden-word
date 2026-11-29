@@ -53,7 +53,11 @@ input,select{font:inherit;color:var(--text)}
 .foot{margin-top:auto;padding-top:18px;text-align:center;font-size:12px;color:#5f5c68}
 /* game */
 .g{flex:none;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
-#net,.gh,.board,.panel{flex-shrink:0}
+#net,.gh,.board,.panel,.hostbar{flex-shrink:0}
+.hostbar{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;padding:0 12px 8px}
+.hb{min-height:38px;padding:0 14px;border-radius:11px;background:#24242e;border:1px solid var(--line);font-weight:800;font-size:14px;transition:opacity .2s}
+.hb.pri{background:linear-gradient(180deg,#f0344b,#b8122a);border-color:#ff5a6b44;box-shadow:0 4px 14px rgba(229,34,60,.25)}
+.hb.locked,.panel.locking button{opacity:.45;pointer-events:none}
 .gh{display:flex;align-items:center;gap:8px;padding:calc(10px + var(--safe-t)) 12px 8px}
 .rb{font-weight:900;font-size:13px;padding:5px 9px;border-radius:9px;background:#26262f;border:1px solid var(--line);white-space:nowrap}
 .rb.x2{background:var(--gold);color:#1b1306;border-color:var(--gold)}
@@ -1020,7 +1024,7 @@ const MUSIC = (() => {
 </script>
 <script>
 'use strict';
-const APP_VER = '0.2.2';
+const APP_VER = '0.2.3';
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1562,7 +1566,8 @@ function gameScreen() {
   if (!s || s.phase === 'closed') { closedScreen(); return; }
   if (s.phase === 'lobby') { go('lobby'); return; }
   if (!$('#g')) {
-    root.innerHTML = `<div class="g" id="g"><div id="net"></div><header class="gh" id="gh"></header><div class="board" id="board"></div><main class="feed" id="feed"></main><footer class="panel" id="panel"></footer></div>`;
+    ui.hostKey = null;
+    root.innerHTML = `<div class="g" id="g"><div id="net"></div><header class="gh" id="gh"></header><div class="hostbar" id="hostbar" style="display:none"></div><div class="board" id="board"></div><main class="feed" id="feed"></main><footer class="panel" id="panel"></footer></div>`;
     ui.panelKey = null;
   }
   // 효과음
@@ -1697,19 +1702,19 @@ function renderPanel(s, pv, me) {
   const myP = s.players.find(p => p.id === me) || { pieces: 0 };
   let key = s.phase + '|' + s.round + '|' + s.turn + '|' + s.hp;
   let html = '', bind = null;
-  const live = [];
+  const live = [], hb = [];
   if (s.phase === 'envelope') {
     key += '|' + (pv.env != null);
     const left = s.players.filter(p => !p.env).length;
     live.push(pv.env == null ? '위에서 봉투를 하나 고르세요' : `다른 플레이어를 기다리는 중… (${left}명 남음)`);
-    if (canCtl && pv.env != null && left) html = `<button class="btn sm ghost" id="force" style="width:100%">남은 사람 봉투 자동 배정</button>`;
+    if (canCtl && pv.env != null && left) hb.push({ id: 'force', label: '남은 사람 자동 배정' });
   } else if (s.phase === 'choose') {
     key += '|' + !!(pv.hidden && pv.hidden[s.round]);
     const left = s.players.filter(p => !p.chosen).length;
     live.push(pv.hidden && pv.hidden[s.round] != null ? `선택 완료: ${D.words[pv.hidden[s.round]]} · 다른 플레이어 ${left}명 대기 중` : '숨길 단어를 탭하세요');
-    if (canCtl && pv.hidden && pv.hidden[s.round] != null && left) html = `<button class="btn sm ghost" id="force" style="width:100%">남은 사람 자동 선택</button>`;
+    if (canCtl && pv.hidden && pv.hidden[s.round] != null && left) hb.push({ id: 'force', label: '남은 사람 자동 선택' });
   } else if (s.phase === 'order') {
-    if (canCtl) html = `<button class="btn pri" id="next" style="width:100%">1라운드 시작</button>`;
+    if (canCtl) { hb.push({ id: 'next', label: '▶ 1라운드 시작', pri: true }); live.push('위쪽 [1라운드 시작]을 누르면 시작해요'); }
     else live.push('곧 시작해요…');
   } else if (s.phase === 'hint') {
     key += '|' + isSetter;
@@ -1727,7 +1732,7 @@ function renderPanel(s, pv, me) {
     } else {
       const setter = s.players.find(p => p.id === s.setter);
       live.push(`${setter ? setter.name : '출제자'} 님이 힌트를 고르는 중… (${s.phaseHints}/${s.settings.maxHints})`);
-      if (canCtl && setter && setter.kind !== 'ai') html = `<button class="btn sm ghost" id="force" style="width:100%;margin-top:6px;font-size:12px;color:var(--muted)">출제자 응답 없음 → 힌트 강제 종료</button>`;
+      if (canCtl && setter && setter.kind !== 'ai') hb.push({ id: 'force', label: '힌트 강제 종료', ask: '출제자의 힌트를 지금 끝낼까요? AI가 가장 비슷한 단어를 공개해요.' });
     }
   } else if (s.phase === 'guess') {
     key += '|' + isSetter + '|' + !!mySub;
@@ -1758,12 +1763,12 @@ function renderPanel(s, pv, me) {
       const g = s.players.filter(p => p.id !== s.setter);
       const done = g.filter(p => s.submitted && s.submitted[p.id]).length;
       live.push(isSetter ? `다른 플레이어가 추리 중… (${done}/${g.length} 제출)` : `제출 완료 · 다른 플레이어 대기 중 (${done}/${g.length})`);
-      if (canCtl) html = `<button class="btn sm ghost" id="force" style="width:100%;font-size:12px;color:var(--muted)">추리 마감하기</button>`;
+      if (canCtl) hb.push({ id: 'force', label: '추리 마감', ask: '아직 제출하지 않은 사람이 있어도 지금 마감할까요?' });
     }
   } else if (s.phase === 'reveal') {
     const r = s.reveal || {};
     const more = !r.turnOver ? `${s.hp + 1}차 힌트로` : (s.turn + 1 < s.order.length ? '다음 출제자로' : (s.round === 1 ? '2라운드로' : '최종 결과로'));
-    if (canCtl) html = `<button class="btn pri" id="next" style="width:100%">계속 — ${more}</button>`;
+    if (canCtl) { hb.push({ id: 'next', label: `▶ ${more}`, pri: true }); live.push(`결과를 확인한 뒤 위쪽 [▶ ${more}]를 누르세요`); }
     else live.push(`곧 ${more} 넘어가요…`);
   } else if (s.phase === 'final') {
     html = `<div class="row">${canCtl ? '<button class="btn pri grow" id="again">다시 하기</button>' : ''}<button class="btn grow" id="home">처음으로</button></div>`;
@@ -1773,12 +1778,28 @@ function renderPanel(s, pv, me) {
     ui.panelKey = key;
     panel.innerHTML = html + (html.includes('id="plive"') ? '' : '<div class="live" id="plive"></div>');
     bind && bind();
-    const f = $('#force'); if (f) f.onclick = () => ctl.control({ t: 'force' });
-    const n = $('#next'); if (n) n.onclick = () => ctl.control({ t: 'next' });
     const ag = $('#again'); if (ag) ag.onclick = () => ctl.rematch();
     const hm = $('#home'); if (hm) hm.onclick = () => leaveGame();
+    // 화면이 바뀌는 순간 잘못 눌리지 않게 잠깐 잠금
+    panel.classList.add('locking'); clearTimeout(ui.panelLockT); ui.panelLockT = setTimeout(() => panel.classList.remove('locking'), 600);
   }
   const pl = $('#plive'); if (pl) pl.textContent = live.join(' ');
+  renderHostBar(hb, key);
+}
+
+// 방장 전용 진행 버튼: 입력칸이 있는 아래쪽과 떨어진 위쪽에 두고, 나타난 뒤 1초간 잠금
+function renderHostBar(hb, key) {
+  const bar = $('#hostbar'); if (!bar) return;
+  const hkey = key + '|' + hb.map(b => b.id + b.label).join(',');
+  if (ui.hostKey === hkey) return;
+  ui.hostKey = hkey;
+  bar.style.display = hb.length ? '' : 'none';
+  bar.innerHTML = hb.map(b => `<button class="hb ${b.pri ? 'pri' : ''} locked" id="${b.id}">${esc(b.label)}</button>`).join('');
+  hb.forEach(b => {
+    const el = $('#' + b.id, bar);
+    el.onclick = () => { if (b.ask && !confirm(b.ask)) return; ctl.control({ t: b.id }); };
+  });
+  clearTimeout(ui.hostLockT); ui.hostLockT = setTimeout(() => $$('.hb', bar).forEach(x => x.classList.remove('locked')), 1000);
 }
 
 function toggleBgm() {
