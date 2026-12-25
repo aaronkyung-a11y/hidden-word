@@ -1,10 +1,10 @@
-const APP = 'hw-app-0.2.3';
+const APP = 'hw-app-0.2.3-5001';
 const DATA = 'hw-data-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const DATAF = ['./data/meta.json?v=2', './data/words.txt?v=2', './data/vec.bin?v=2', './data/anch.bin?v=2'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
-    const c = await caches.open(APP); await c.addAll(CORE).catch(() => {});
+    const c = await caches.open(APP); await c.addAll(CORE.map(u => new Request(u, {cache:'reload'}))).catch(() => {});
     const d = await caches.open(DATA);
     for (const u of DATAF) { if (!(await d.match(u))) { try { await d.add(u); } catch (x) {} } }
     self.skipWaiting();
@@ -12,7 +12,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== APP && k !== DATA) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith('hw-') && k !== APP && k !== DATA) await caches.delete(k);
     await self.clients.claim();
   })());
 });
